@@ -1,108 +1,638 @@
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: system-ui, sans-serif; background: #f5f5f7; color: #1c1c1e; }
-main { max-width: 500px; margin: 0 auto; padding: 24px 16px 110px; }
-h1 { margin-bottom: 16px; }
-
-.card, .search-input {
-  width: 100%;
-  background: white;
-  border-radius: 20px;
-  padding: 20px;
-  margin-bottom: 12px;
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
-.search-input { border: 1px solid #ddd; font: inherit; }
 
-/* Donja navigacija */
-.bottom-nav {
+:root {
+  --bg-base: #f3f8ff;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --bubble-blue: rgba(147, 210, 255, 0.55);
+  --bubble-pink: rgba(255, 179, 222, 0.55);
+  --bubble-white: rgba(255, 255, 255, 0.72);
+  --iridescent-border: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(168, 218, 255, 0.8), rgba(255, 182, 224, 0.85), rgba(255, 255, 255, 0.95));
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+body {
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  background: linear-gradient(145deg, #f8fbff 0%, #eef6ff 48%, #fdf2f8 100%);
+  color: var(--text-main);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Meki pozadinski odsjaji balončića */
+.bg-orb {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;              /* ide do kraja ekrana */
-  height: 72px;
-  display: flex;
-  gap: 8px;
-  padding: 8px;
-  background: white;
-  border-radius: 16px 16px 0 0;   /* blago zaobljeno, samo gore */
-  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.1);
+  border-radius: 50%;
+  filter: blur(55px);
+  z-index: -1;
+  pointer-events: none;
+}
+.orb-blue {
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(135, 206, 255, 0.55), transparent 70%);
+  top: -60px;
+  left: -60px;
+}
+.orb-pink {
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(255, 175, 220, 0.5), transparent 70%);
+  bottom: 60px;
+  right: -70px;
+}
+.orb-soft {
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(196, 224, 255, 0.45), transparent 70%);
+  top: 42%;
+  left: 30%;
 }
 
-.bottom-nav a {
-  flex: 1;                  /* svako polje zauzima isti deo širine */
+main {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 24px 18px 115px;
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+}
+
+h2 {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+/* ===== EFEKAT BALONČIĆA SAPUNICE (GLAVNA KARTICA) ===== */
+.bubble-card, .card {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(240, 248, 255, 0.68) 50%, rgba(255, 240, 249, 0.72) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-radius: 34px;
+  padding: 22px;
+  margin-bottom: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 14px 32px rgba(130, 170, 220, 0.14),
+    0 4px 12px rgba(240, 160, 210, 0.10),
+    inset 0 2px 10px rgba(255, 255, 255, 0.95),
+    inset 0 -6px 16px rgba(173, 216, 255, 0.25),
+    inset -6px 0 16px rgba(255, 182, 224, 0.22);
+  transition: transform 0.28s var(--spring), box-shadow 0.28s ease;
+}
+
+/* Header na Home stranici */
+.home-header {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  border-radius: 12px;
-  transition: transform 0.15s, background 0.15s;
+  margin-bottom: 18px;
+  padding: 0 4px;
 }
 
-/* sivi preview i blago uvećanje kad staneš mišem */
-.bottom-nav a:hover {
-  background: #ececef;
-  transform: scale(1.05);
+.home-header h1 {
+  margin-bottom: 0;
+  margin-top: 4px;
 }
 
-/* stranica na kojoj se trenutno nalaziš */
-.bottom-nav a[aria-current="page"] {
-  background: #dcdce0;
+.greeting-pill {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #3b6ea5;
+  background: linear-gradient(135deg, rgba(186, 226, 255, 0.65), rgba(255, 204, 234, 0.65));
+  box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.9);
 }
 
-.bottom-nav svg {
-  display: block;
-  width: 26px;
-  height: 26px;
+.notif-bubble {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bubble-white);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 8px 20px rgba(140, 180, 230, 0.16),
+    inset 0 2px 6px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 8px rgba(255, 182, 224, 0.3);
+  transition: transform 0.25s var(--spring);
+}
+.notif-bubble:hover { transform: scale(1.08); }
+.notif-bubble svg {
+  width: 22px;
+  height: 22px;
   fill: none;
-  stroke: #1c1c1e;
+  stroke: var(--text-main);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-[hidden] { display: none !important; }
+.notif-dot {
+  position: absolute;
+  top: 11px;
+  right: 12px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #60a5fa, #f472b6);
+  border: 2px solid white;
+}
 
-.top-login { position: fixed; top: 16px; right: 16px; }
+/* ===== BENTO GRID (PO SKICI) ===== */
+.bento-grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 14px;
+}
 
-.top-login, .btn {
+.bento-grid .bubble-card {
+  margin-bottom: 0;
+}
+
+/* 1. Gornji levi balončić: Željene lekcije */
+.lessons-bubble {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 172px;
+}
+
+.bubble-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.mini-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: #5b7fa6;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.lessons-circles {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.lesson-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.25s var(--spring), box-shadow 0.25s ease;
+}
+
+.lesson-circle.filled {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(186, 228, 255, 0.55), rgba(255, 198, 232, 0.55));
+  box-shadow:
+    0 8px 18px rgba(135, 185, 235, 0.2),
+    inset 0 2px 8px rgba(255, 255, 255, 1),
+    inset 0 -4px 10px rgba(255, 175, 220, 0.35);
+}
+
+.lesson-circle.empty {
+  background: rgba(255, 255, 255, 0.45);
+  border: 2px dashed rgba(145, 190, 235, 0.65);
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.8);
+}
+
+.lesson-circle:hover {
+  transform: scale(1.08) translateY(-2px);
+}
+
+.lesson-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke: #3b6ea5;
+  stroke-width: 2.2;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.lesson-name {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-main);
+  text-align: center;
+  line-height: 1.15;
+  margin-top: 2px;
+  max-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plus-sign {
+  font-size: 24px;
+  font-weight: 700;
+  color: #6b9ac4;
+  line-height: 1;
+}
+
+/* 2. Gornji desni balončić: Profil */
+.profile-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: inherit;
+  min-height: 172px;
+  gap: 12px;
+}
+
+.profile-bubble:hover {
+  transform: translateY(-3px) scale(1.02);
+}
+
+.avatar-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(168, 218, 255, 0.7), rgba(255, 182, 224, 0.7));
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 8px 18px rgba(160, 190, 235, 0.22),
+    inset 0 2px 8px rgba(255, 255, 255, 0.95);
+}
+
+.avatar-circle svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: #2c4c70;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.profile-lines {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-lines strong {
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bio-line {
   display: block;
-  padding: 10px 20px;
-  border: none;
-  border-radius: 12px;
-  background: #1c1c1e;
-  color: white;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(168, 218, 255, 0.55), rgba(255, 182, 224, 0.55));
+}
+.line-1 { width: 78%; }
+.line-2 { width: 55%; }
+
+/* 3. Donji balončić: Napravi svoj tim */
+.team-bubble {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+}
+
+.team-bubble:hover {
+  transform: translateY(-3px) scale(1.015);
+}
+
+.team-emblem {
+  flex-shrink: 0;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(162, 216, 255, 0.65), rgba(255, 186, 226, 0.65));
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 8px 20px rgba(145, 185, 235, 0.2),
+    inset 0 2px 8px rgba(255, 255, 255, 0.95);
+}
+
+.team-emblem svg {
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: #2c4c70;
+  stroke-width: 1.9;
+}
+
+.team-text {
+  flex: 1;
+}
+
+.team-text h2 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.team-text p {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.bubble-arrow {
+  font-size: 26px;
+  font-weight: 700;
+  color: #6b9ac4;
+}
+
+/* Guest ekran */
+.guest-welcome {
+  text-align: center;
+  padding: 36px 24px;
+  margin-top: 24px;
+}
+.bubble-badge {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #3b6ea5;
+  background: linear-gradient(135deg, rgba(186, 226, 255, 0.7), rgba(255, 204, 234, 0.7));
+  margin-bottom: 14px;
+}
+.subtitle {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 22px;
+  line-height: 1.5;
+}
+.welcome-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ===== DUGMIĆI I INPUTI (BEZ OŠTRIH IVICA) ===== */
+.btn, .top-login {
+  display: block;
+  width: 100%;
+  padding: 14px 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #8ec5fc 0%, #f5a9d0 100%);
+  color: #1e293b;
   font: inherit;
+  font-weight: 800;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  margin-bottom: 10px;
+  box-shadow:
+    0 8px 20px rgba(160, 195, 240, 0.28),
+    inset 0 2px 6px rgba(255, 255, 255, 0.85);
+  transition: transform 0.25s var(--spring), box-shadow 0.25s ease;
 }
-.btn { width: 100%; margin-bottom: 12px; }
-/* Forme: poruke, uloga, kod */
-.field-label { margin-bottom: 8px; font-weight: 600; }
-.form-msg { min-height: 1.2em; margin-bottom: 12px; font-size: 14px; color: #c0392b; }
-.form-msg:empty { min-height: 0; margin: 0; }
-.form-msg.ok { color: #2e7d32; }
 
+.btn:hover {
+  transform: translateY(-2px) scale(1.02);
+}
+
+.btn-bubble-soft, .btn-secondary {
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-main);
+}
+
+.search-input, .bubble-input {
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.82);
+  font: inherit;
+  color: var(--text-main);
+  margin-bottom: 12px;
+  outline: none;
+  box-shadow: inset 0 2px 6px rgba(140, 180, 225, 0.14);
+}
+.search-input:focus, .bubble-input:focus {
+  border-color: #93c5fd;
+  background: #ffffff;
+}
+
+/* ===== MODALI (POPUP BALONČIĆI) ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(225, 238, 255, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 50;
+}
+
+.modal-bubble {
+  max-width: 420px;
+  margin-bottom: 0;
+  animation: popIn 0.28s var(--spring);
+}
+
+.modal-bubble h3 {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.quick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tag-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(135deg, rgba(186, 226, 255, 0.5), rgba(255, 204, 234, 0.5));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: transform 0.2s var(--spring);
+}
+.tag-pill:hover { transform: scale(1.06); }
+
+.visibility-toggle {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.vis-option { flex: 1; }
+.vis-option input { display: none; }
+.vis-option span {
+  display: block;
+  text-align: center;
+  padding: 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vis-option input:checked + span {
+  background: linear-gradient(135deg, rgba(147, 210, 255, 0.8), rgba(255, 179, 222, 0.8));
+}
+
+.modal-buttons {
+  display: flex;
+  gap: 10px;
+}
+.modal-buttons .btn {
+  margin-bottom: 0;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.9) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ===== DONJA NAVIGACIJA (PLUTAJUĆI BALONČIĆ) ===== */
+.bottom-nav {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 440px;
+  height: 68px;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(240, 248, 255, 0.75), rgba(255, 240, 249, 0.78));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 12px 30px rgba(130, 170, 220, 0.2),
+    inset 0 2px 8px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 10px rgba(255, 182, 224, 0.25);
+  z-index: 40;
+}
+
+.bottom-nav a {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 999px;
+  transition: transform 0.25s var(--spring), background 0.25s ease;
+}
+
+.bottom-nav a:hover {
+  background: rgba(255, 255, 255, 0.65);
+  transform: scale(1.06);
+}
+
+.bottom-nav a[aria-current="page"] {
+  background: linear-gradient(135deg, rgba(162, 216, 255, 0.75), rgba(255, 186, 226, 0.75));
+  box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.9);
+}
+
+.bottom-nav svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--text-main);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Pomoćne klase za ostale stranice */
+[hidden] { display: none !important; }
+.field-label { margin-bottom: 8px; font-weight: 700; }
+.form-msg { min-height: 1.2em; margin-bottom: 12px; font-size: 14px; color: #e11d48; }
+.form-msg:empty { min-height: 0; margin: 0; }
+.form-msg.ok { color: #16a34a; }
 .role-picker { display: flex; gap: 8px; margin-bottom: 12px; }
 .role-picker label { flex: 1; position: relative; }
 .role-picker input { position: absolute; opacity: 0; pointer-events: none; }
 .role-picker span {
   display: block;
-  padding: 16px;
+  padding: 14px;
   text-align: center;
-  background: white;
-  border: 1px solid #ddd;
-  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
 }
-.role-picker input:checked + span { background: #1c1c1e; color: white; border-color: #1c1c1e; }
-.role-picker input:focus-visible + span { outline: 2px solid #007aff; outline-offset: 2px; }
-
-.code-input { text-align: center; font-size: 28px; letter-spacing: 12px; }
-
+.role-picker input:checked + span {
+  background: linear-gradient(135deg, #8ec5fc 0%, #f5a9d0 100%);
+}
+.code-input { text-align: center; font-size: 26px; letter-spacing: 10px; }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn-secondary { background: #e5e5ea; color: #1c1c1e; }
-
-/* Podaci naloga */
-.info-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eee; }
+.info-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
 .info-row:last-child { border-bottom: none; }
-.info-label { color: #666; }
-.info-value { text-align: right; word-break: break-all; }
+.info-label { color: var(--text-muted); }
+.info-value { text-align: right; word-break: break-all; font-weight: 600; }
+
+/* Responzivnost za baš uske telefone */
+@media (max-width: 390px) {
+  .bento-grid {
+    grid-template-columns: 1fr;
+  }
+  .lesson-circle {
+    width: 76px;
+    height: 76px;
+  }
+}
