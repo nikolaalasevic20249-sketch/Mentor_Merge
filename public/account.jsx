@@ -25,6 +25,17 @@ async function uploadSliku(file, userId, folder) {
   return db.storage.from("profili").getPublicUrl(putanja).data.publicUrl;
 }
 
+// Pomoćna funkcija za parsiranje paragrafa iz JSON stringa ili običnog teksta
+function parsirajParagrafe(vrednost, podrazumevano = []) {
+  if (!vrednost) return podrazumevano;
+  try {
+    const p = JSON.parse(vrednost);
+    return Array.isArray(p) ? p : [vrednost];
+  } catch {
+    return [vrednost];
+  }
+}
+
 function AccountApp() {
   const [user, setUser] = useState(undefined);
   const [editMode, setEditMode] = useState(false);
@@ -39,7 +50,10 @@ function AccountApp() {
   // Stanja za tim: "nema" | "admin" | "clan"
   const [statusTima, setStatusTima] = useState("nema");
   const [mojTim, setMojTim] = useState(null);
+  const [timParagrafi, setTimParagrafi] = useState([]);
+  const [timSlike, setTimSlike] = useState([]);
   const [clanoviTima, setClanoviTima] = useState([]);
+
   const [prikaziKreiranjeTima, setPrikaziKreiranjeTima] = useState(false);
   const [noviTimForm, setNoviTimForm] = useState({
     naziv: "",
@@ -49,6 +63,12 @@ function AccountApp() {
   });
 
   const timSekcijaRef = useRef(null);
+
+  function postaviPodatkeTima(timObj) {
+    setMojTim(timObj);
+    setTimParagrafi(parsirajParagrafe(timObj.opis, []));
+    setTimSlike(Array.isArray(timObj.slike) ? timObj.slike : []);
+  }
 
   // Učitaj tim korisnika (proverava da li je admin ili član)
   async function ucitajStatusTima(userId) {
@@ -61,7 +81,7 @@ function AccountApp() {
 
     if (adminTimovi && adminTimovi.length > 0) {
       setStatusTima("admin");
-      setMojTim(adminTimovi[0]);
+      postaviPodatkeTima(adminTimovi[0]);
       await ucitajClanove(adminTimovi[0].tim_id);
       return;
     }
@@ -82,7 +102,7 @@ function AccountApp() {
 
       if (timPodaci) {
         setStatusTima("clan");
-        setMojTim(timPodaci);
+        postaviPodatkeTima(timPodaci);
         await ucitajClanove(timPodaci.tim_id);
         return;
       }
@@ -91,6 +111,8 @@ function AccountApp() {
     // 3. Korisnik nema tim
     setStatusTima("nema");
     setMojTim(null);
+    setTimParagrafi([]);
+    setTimSlike([]);
     setClanoviTima([]);
   }
 
@@ -126,20 +148,9 @@ function AccountApp() {
       if (profilPodaci) {
         setIme(profilPodaci.ime || u.user_metadata?.ime || u.email.split("@")[0]);
         if (profilPodaci.avatar_url) setAvatarUrl(profilPodaci.avatar_url);
-
         if (profilPodaci.opis) {
-          try {
-            const parsiraniParagrafi = JSON.parse(profilPodaci.opis);
-            if (Array.isArray(parsiraniParagrafi)) {
-              setParagrafi(parsiraniParagrafi);
-            } else {
-              setParagrafi([profilPodaci.opis]);
-            }
-          } catch {
-            setParagrafi([profilPodaci.opis]);
-          }
+          setParagrafi(parsirajParagrafe(profilPodaci.opis, paragrafi));
         }
-
         if (Array.isArray(profilPodaci.slike)) {
           setSlike(profilPodaci.slike);
         }
@@ -147,7 +158,6 @@ function AccountApp() {
         setIme(u.user_metadata?.ime || u.email.split("@")[0]);
       }
 
-      // Učitaj status tima
       await ucitajStatusTima(u.id);
     })();
   }, []);
@@ -167,7 +177,7 @@ function AccountApp() {
 
   const jeMentor = (user.user_metadata?.uloga || "").toLowerCase() === "mentor";
 
-  // Dodavanje avatara preko Supabase Storage ("profili")
+  // Upload avatara profila
   async function promeniAvatar(e) {
     const file = e.target.files[0];
     e.target.value = "";
@@ -179,7 +189,7 @@ function AccountApp() {
     }
   }
 
-  // Dodavanje slika u galeriju preko Supabase Storage ("profili")
+  // Upload slika u galeriju profila
   async function dodajSlike(e) {
     const fajlovi = Array.from(e.target.files);
     e.target.value = "";
@@ -189,6 +199,19 @@ function AccountApp() {
       setSlike((stare) => [...stare, ...noveSlike]);
     } catch (err) {
       alert("Greška pri slanju slika: " + err.message);
+    }
+  }
+
+  // Upload slika u galeriju TIMA
+  async function dodajTimSlike(e) {
+    const fajlovi = Array.from(e.target.files);
+    e.target.value = "";
+    if (fajlovi.length === 0) return;
+    try {
+      const noveSlike = await Promise.all(fajlovi.map((f) => uploadSliku(f, user.id, "tim_galerija")));
+      setTimSlike((stare) => [...stare, ...noveSlike]);
+    } catch (err) {
+      alert("Greška pri slanju slika tima: " + err.message);
     }
   }
 
@@ -234,6 +257,8 @@ function AccountApp() {
     if (!noviTimForm.naziv.trim()) return alert("Unesi naziv tima!");
 
     setCuvanjeUToku(true);
+    const pocetniParagrafi = noviTimForm.opis.trim() ? [noviTimForm.opis.trim()] : [];
+
     const { error } = await db
       .from("tim")
       .insert({
@@ -241,7 +266,8 @@ function AccountApp() {
         naziv: noviTimForm.naziv.trim(),
         predmet: noviTimForm.predmet.trim() || "Opšte",
         vidljivost: noviTimForm.vidljivost,
-        opis: noviTimForm.opis.trim()
+        opis: JSON.stringify(pocetniParagrafi),
+        slike: []
       });
 
     setCuvanjeUToku(false);
@@ -255,17 +281,20 @@ function AccountApp() {
     await ucitajStatusTima(user.id);
   }
 
-  // 4. ADMIN ČUVA POSTAVKE TIMA U DASHBOARDU
+  // 4. ADMIN ČUVA POSTAVKE, PARAGRAFE I SLIKE TIMA U DASHBOARDU
   async function sacuvajPostavkeTima() {
     if (!mojTim) return;
     setCuvanjeUToku(true);
+    const cistiTimParagrafi = timParagrafi.map((p) => p.trim()).filter(Boolean);
+
     const { error } = await db
       .from("tim")
       .update({
         naziv: mojTim.naziv,
         predmet: mojTim.predmet,
         vidljivost: mojTim.vidljivost,
-        opis: mojTim.opis
+        opis: JSON.stringify(cistiTimParagrafi),
+        slike: timSlike
       })
       .eq("tim_id", mojTim.tim_id);
 
@@ -273,7 +302,8 @@ function AccountApp() {
     if (error) {
       alert("Greška pri čuvanju postavki tima: " + error.message);
     } else {
-      alert("Postavke tima su sačuvane!");
+      setTimParagrafi(cistiTimParagrafi);
+      alert("Postavke, paragrafi i slike tima su sačuvani!");
     }
   }
 
@@ -393,7 +423,7 @@ function AccountApp() {
           <div className="info-row"><span className="info-label">ID korisnika</span><span className="info-value">{user.id}</span></div>
         </section>
 
-        {/* 2. Paragrafi i slike */}
+        {/* 2. Paragrafi i slike PROFILA */}
         <section className="bubble-card">
           <div className="bubble-card-header">
             <h2>{jeMentor ? "Predmeti i mentorsko iskustvo" : "O meni i iskustvo"}</h2>
@@ -453,9 +483,9 @@ function AccountApp() {
           </div>
         </section>
 
-        {/* 3. DASHBOARD / PREGLED TIMA (3 opcije: Admin, Član, Nema tim) */}
+        {/* 3. DASHBOARD / PREGLED TIMA (sa paragrafima i slikama za tim) */}
         <section className="bubble-card" id="tim" ref={timSekcijaRef}>
-          {/* OPCIJA A: ADMIN TIMA (Dashboard sa postavkama) */}
+          {/* OPCIJA A: ADMIN TIMA (Dashboard sa postavkama, paragrafima i slikama) */}
           {statusTima === "admin" && mojTim && (
             <div>
               <div className="bubble-card-header">
@@ -489,14 +519,65 @@ function AccountApp() {
                 <option value="Private">Private (samo sa kodom)</option>
               </select>
 
-              <label className="field-label">Opis tima</label>
-              <textarea
-                className="bubble-input bubble-textarea"
-                value={mojTim.opis || ""}
-                onChange={(e) => setMojTim({ ...mojTim, opis: e.target.value })}
-              />
+              {/* Paragrafi tima */}
+              <div className="bubble-card-header" style={{ marginTop: "16px" }}>
+                <h3>Opis i projekti tima (paragrafe)</h3>
+                <button type="button" className="tag-pill" onClick={() => setTimParagrafi([...timParagrafi, ""])}>
+                  + Dodaj paragraf
+                </button>
+              </div>
 
-              <div className="info-row">
+              <div className="paragraphs-list">
+                {timParagrafi.length === 0 && <p className="subtitle">Nema dodatih paragrafa za tim.</p>}
+                {timParagrafi.map((tekst, idx) => (
+                  <div key={idx} className="edit-paragraph-row">
+                    <textarea
+                      className="bubble-input bubble-textarea"
+                      placeholder="Napiši nešto o timu, projektu ili ciljevima..."
+                      value={tekst}
+                      onChange={(e) => {
+                        const kopija = [...timParagrafi];
+                        kopija[idx] = e.target.value;
+                        setTimParagrafi(kopija);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="remove-item-btn"
+                      onClick={() => setTimParagrafi(timParagrafi.filter((_, i) => i !== idx))}
+                    >
+                      Obriši
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Slike i radovi tima */}
+              <div className="gallery-header">
+                <h3>Slike i radovi tima</h3>
+                <label className="tag-pill">
+                  <input type="file" accept="image/*" multiple hidden onChange={dodajTimSlike} />
+                  <span>+ Dodaj slike</span>
+                </label>
+              </div>
+
+              <div className="account-gallery">
+                {timSlike.length === 0 && <p className="subtitle">Nema postavljenih slika tima.</p>}
+                {timSlike.map((src, idx) => (
+                  <div key={idx} className="gallery-item">
+                    <img src={src} alt="" />
+                    <button
+                      type="button"
+                      className="gallery-del-btn"
+                      onClick={() => setTimSlike(timSlike.filter((_, i) => i !== idx))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="info-row" style={{ marginTop: "14px" }}>
                 <span className="info-label">Članovi tima ({clanoviTima.length + 1})</span>
                 <span className="info-value">
                   {ime} (Admin){clanoviTima.map((c) => `, ${c.profil?.ime || "Član"}`).join("")}
@@ -514,7 +595,7 @@ function AccountApp() {
             </div>
           )}
 
-          {/* OPCIJA B: ČLAN TIMA (Samo pregled dešavanja u timu) */}
+          {/* OPCIJA B: ČLAN TIMA (Samo pregled paragrafa, slika i informacija) */}
           {statusTima === "clan" && mojTim && (
             <div>
               <div className="bubble-card-header">
@@ -524,8 +605,33 @@ function AccountApp() {
               <div className="info-row"><span className="info-label">Naziv tima</span><span className="info-value">{mojTim.naziv}</span></div>
               <div className="info-row"><span className="info-label">Predmet</span><span className="info-value">{mojTim.predmet}</span></div>
               <div className="info-row"><span className="info-label">Vidljivost</span><span className="info-value">{mojTim.vidljivost}</span></div>
-              <div className="info-row"><span className="info-label">Opis tima</span><span className="info-value">{mojTim.opis || "Nema opisa."}</span></div>
-              <div className="info-row">
+
+              <div className="bubble-card-header" style={{ marginTop: "16px" }}>
+                <h3>Opis i projekti tima</h3>
+              </div>
+              <div className="paragraphs-list">
+                {timParagrafi.length === 0 ? (
+                  <p className="subtitle">Nema dodatog opisa tima.</p>
+                ) : (
+                  timParagrafi.map((tekst, idx) => (
+                    <p key={idx} className="profile-paragraph">{tekst}</p>
+                  ))
+                )}
+              </div>
+
+              <div className="gallery-header">
+                <h3>Slike i radovi tima</h3>
+              </div>
+              <div className="account-gallery">
+                {timSlike.length === 0 && <p className="subtitle">Nema postavljenih slika tima.</p>}
+                {timSlike.map((src, idx) => (
+                  <div key={idx} className="gallery-item">
+                    <img src={src} alt="" />
+                  </div>
+                ))}
+              </div>
+
+              <div className="info-row" style={{ marginTop: "14px" }}>
                 <span className="info-label">Članovi ({clanoviTima.length + 1})</span>
                 <span className="info-value">
                   Admin + {clanoviTima.map((c) => c.profil?.ime || "Član").join(", ")}
@@ -590,10 +696,10 @@ function AccountApp() {
                     <option value="Private">Private</option>
                   </select>
 
-                  <label className="field-label">Opis tima</label>
+                  <label className="field-label">Početni opis tima</label>
                   <textarea
                     className="bubble-input bubble-textarea"
-                    placeholder="Opiši ukratko cilj vašeg tima..."
+                    placeholder="Opiši ukratko cilj vašeg tima (kasnije možeš dodati još paragrafa i slika)..."
                     value={noviTimForm.opis}
                     onChange={(e) => setNoviTimForm({ ...noviTimForm, opis: e.target.value })}
                   />
