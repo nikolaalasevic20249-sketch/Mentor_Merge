@@ -11,15 +11,19 @@ function vremeOdSada(isoDatum) {
   return `pre ${Math.floor(sati / 24)} dana`;
 }
 
-// Pretvara sliku u Base64 tekst (radi odmah bez podešavanja Storage-a)
-// Ili koristi Supabase Storage ako napraviš bucket "profil-slike"
-function fajlUBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+// Šalje sliku u Supabase Storage (bucket "profili", vidi supabase/storage_profili.sql)
+// i vraća javni link. U bazu se čuva samo link, ne cela slika.
+async function uploadSliku(file, userId, folder) {
+  const ekstenzija = (file.name.split(".").pop() || "jpg").toLowerCase();
+  const putanja = `${userId}/${folder}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ekstenzija}`;
+
+  const { error } = await db.storage.from("profili").upload(putanja, file, {
+    cacheControl: "3600",
+    contentType: file.type || undefined
   });
+  if (error) throw error;
+
+  return db.storage.from("profili").getPublicUrl(putanja).data.publicUrl;
 }
 
 function AccountApp() {
@@ -107,17 +111,26 @@ function AccountApp() {
   // Dodavanje avatara
   async function promeniAvatar(e) {
     const file = e.target.files[0];
+    e.target.value = "";
     if (!file) return;
-    const base64 = await fajlUBase64(file);
-    setAvatarUrl(base64);
+    try {
+      setAvatarUrl(await uploadSliku(file, user.id, "avatar"));
+    } catch (err) {
+      alert("Greška pri slanju slike: " + err.message);
+    }
   }
 
   // Dodavanje slika u galeriju
   async function dodajSlike(e) {
     const fajlovi = Array.from(e.target.files);
+    e.target.value = "";
     if (fajlovi.length === 0) return;
-    const noveSlike = await Promise.all(fajlovi.map((f) => fajlUBase64(f)));
-    setSlike([...slike, ...noveSlike]);
+    try {
+      const noveSlike = await Promise.all(fajlovi.map((f) => uploadSliku(f, user.id, "galerija")));
+      setSlike((stare) => [...stare, ...noveSlike]);
+    } catch (err) {
+      alert("Greška pri slanju slika: " + err.message);
+    }
   }
 
   // 2. ČUVANJE SVIH IZMENA U TABELU "profil"
