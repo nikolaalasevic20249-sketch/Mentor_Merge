@@ -1,0 +1,56 @@
+.user-home { min-height: calc(100vh - 136px); display: flex; flex-direction: column; }
+.guest-welcome { max-width: 520px; margin: 6vh auto 0; text-align: center; padding: 38px 28px; }
+.welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+
+.notif-bubble {
+  position: relative; width: 48px; height: 48px; border-radius: var(--radius-btn);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-secondary); border: 1.5px solid var(--border-card);
+}
+.notif-bubble svg { width: 21px; height: 21px; fill: none; stroke: var(--text-primary); stroke-width: 2; }
+.notif-dot {
+  position: absolute; top: 10px; right: 11px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent);
+}
+
+.bento-grid { flex: 1; display: grid; grid-template-columns: 1.5fr 1fr; grid-template-rows: 1.15fr 0.85fr; gap: 18px; }
+.bento-grid .bubble-card { margin-bottom: 0; }
+
+.lessons-bubble { display: flex; flex-direction: column; justify-content: space-between; min-height: 220px; }
+.lessons-circles { flex: 1; display: flex; justify-content: space-around; align-items: center; gap: 14px; }
+
+.lesson-circle {
+  width: clamp(86px, 10vw, 116px); height: clamp(86px, 10vw, 116px);
+  border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 10px; cursor: pointer; font-family: inherit; transition: transform 0.25s var(--spring);
+}
+.lesson-circle.filled { background: linear-gradient(145deg, rgba(0, 229, 153, 0.18), rgba(11, 14, 89, 0.85)); border: 1.5px solid var(--accent); }
+.lesson-circle.empty { background: rgba(11, 14, 89, 0.45); border: 1.5px dashed rgba(156, 163, 175, 0.35); }
+.lesson-circle:hover { transform: scale(1.06); border-color: var(--accent); }
+.lesson-icon svg { width: 22px; height: 22px; stroke: var(--accent); stroke-width: 2.2; fill: none; }
+.lesson-name { font-size: 12px; font-weight: 800; color: var(--text-primary); margin-top: 5px; max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plus-sign { font-size: 26px; font-weight: 700; color: var(--text-secondary); }
+
+.right-split-stack { display: flex; flex-direction: column; gap: 14px; }
+.mini-split-card { flex: 1; display: flex; align-items: center; gap: 14px; padding: 18px 20px; text-decoration: none; color: inherit; }
+.mini-split-card:hover { transform: translateY(-2px); background: var(--bg-secondary-hover); border-color: rgba(0, 229, 153, 0.35); }
+.split-avatar { width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--bg-dominant); border: 1.5px solid var(--accent); }
+.split-avatar svg { width: 24px; height: 24px; fill: none; stroke: var(--accent); stroke-width: 2; }
+.split-info { flex: 1; min-width: 0; }
+.split-info strong { display: block; font-size: 16px; margin-bottom: 2px; }
+.split-info p { font-size: 13px; color: var(--text-secondary); margin: 0; }
+.mini-chevron { font-size: 22px; font-weight: 800; color: var(--accent); }
+
+.team-bubble { grid-column: 1 / -1; display: flex; align-items: center; gap: 20px; text-align: left; cursor: pointer; font-family: inherit; color: inherit; }
+.team-bubble:hover { transform: translateY(-2px); background: var(--bg-secondary-hover); border-color: rgba(0, 229, 153, 0.35); }
+.team-emblem { width: 70px; height: 70px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); border: 1.5px solid rgba(0, 229, 153, 0.4); }
+.team-emblem svg { width: 32px; height: 32px; fill: none; stroke: var(--accent); stroke-width: 2; }
+.team-text { flex: 1; }
+.team-text p { font-size: 14px; color: var(--text-secondary); margin: 0; }
+.bubble-arrow { width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--bg-dominant); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; }
+.quick-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+
+@media (max-width: 640px) {
+  .bento-grid { grid-template-columns: 1fr; }
+  .lesson-circle { width: 82px; height: 82px; }
+}
