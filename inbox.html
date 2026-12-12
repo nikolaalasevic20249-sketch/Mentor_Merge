@@ -5,11 +5,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inbox</title>
   <link rel="stylesheet" href="style.css">
+  <!-- Supabase biblioteka -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .chat-box { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; margin-bottom: 12px; }
+    .msg { padding: 10px 14px; border-radius: 16px; max-width: 80%; word-wrap: break-word; font-size: 15px; }
+    .msg.mine { background: #1c1c1e; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .msg.other { background: #e5e5ea; color: #1c1c1e; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input { flex: 1; padding: 12px 16px; border-radius: 20px; border: 1px solid #dbdbdb; font: inherit; outline: none; }
+    .chat-form button { padding: 0 18px; border-radius: 20px; border: none; background: #1c1c1e; color: white; font-weight: 600; cursor: pointer; }
+    .razgovor-item { cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .razgovor-item:hover { background: #f2f2f7; }
+    .back-btn { background: none; border: none; font: inherit; font-weight: 600; color: #007aff; cursor: pointer; margin-bottom: 12px; display: inline-block; }
+  </style>
 </head>
 <body>
   <main>
-    <h1>Inbox</h1>
-    <div class="card">Još nema poruka.</div>
+    <!-- PRIKAZ 1: Lista razgovora -->
+    <div id="lista-view">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h1 style="margin: 0;">Inbox</h1>
+        <button id="novi-chat-btn" style="padding: 8px 14px; border-radius: 12px; border: none; background: #1c1c1e; color: white; cursor: pointer;">+ Novi chat</button>
+      </div>
+      <div id="razgovori-lista">
+        <div class="card">Učitavanje razgovora...</div>
+      </div>
+    </div>
+
+    <!-- PRIKAZ 2: Aktivni chat -->
+    <div id="chat-view" style="display: none;">
+      <button class="back-btn" id="nazad-btn">← Nazad u Inbox</button>
+      <h2 id="chat-naslov" style="margin-bottom: 12px;">Razgovor</h2>
+      
+      <div class="card chat-box" id="poruke-lista"></div>
+
+      <form class="chat-form" id="poruka-forma">
+        <input type="text" id="poruka-input" placeholder="Napiši poruku..." required autocomplete="off">
+        <button type="submit">Pošalji</button>
+      </form>
+    </div>
   </main>
 
   <nav class="bottom-nav">
@@ -26,5 +61,136 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
     </a>
   </nav>
+
+  <script>
+    const SUPABASE_URL = 'https://sefpldmmbqgmeaovahfn.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_1otsX05OMomWvhtSp8vjIw_-dOHDoDP';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let trenutniRazgovorId = null;
+    let trenutniKorisnikId = null;
+
+    async function init() {
+      const { data: { user } } = await db.auth.getUser();
+      if (user) {
+        trenutniKorisnikId = user.id;
+      }
+      ucitajRazgovore();
+    }
+
+    async function ucitajRazgovore() {
+      const { data, error } = await db
+        .from('razgovor')
+        .select('*')
+        .order('datum_kreiranja', { ascending: false });
+
+      const kontejner = document.getElementById('razgovori-lista');
+      if (error) {
+        kontejner.innerHTML = `<div class="card">Greška: ${error.message}</div>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        kontejner.innerHTML = '<div class="card">Još nema poruka. Klikni "+ Novi chat" da započneš.</div>';
+        return;
+      }
+
+      kontejner.innerHTML = '';
+      data.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'card razgovor-item';
+        div.innerHTML = `
+          <div>
+            <strong>Razgovor #${r.razgovor_id}</strong>
+            <div style="font-size: 13px; color: #666;">Status: ${r.status_razgovora}</div>
+          </div>
+          <span>›</span>
+        `;
+        div.onclick = () => otvoriRazgovor(r.razgovor_id);
+        kontejner.appendChild(div);
+      });
+    }
+
+    document.getElementById('novi-chat-btn').onclick = async () => {
+      const { data, error } = await db
+        .from('razgovor')
+        .insert([{ status_razgovora: 'OTVOREN' }])
+        .select()
+        .single();
+
+      if (error) {
+        alert('Greška pri kreiranju: ' + error.message);
+      } else {
+        otvoriRazgovor(data.razgovor_id);
+      }
+    };
+
+    async function otvoriRazgovor(razgovorId) {
+      trenutniRazgovorId = razgovorId;
+      document.getElementById('lista-view').style.display = 'none';
+      document.getElementById('chat-view').style.display = 'block';
+      document.getElementById('chat-naslov').textContent = `Razgovor #${razgovorId}`;
+
+      const { data, error } = await db
+        .from('poruka')
+        .select('*')
+        .eq('razgovor_id', razgovorId)
+        .order('datum_kreiranja', { ascending: true });
+
+      const box = document.getElementById('poruke-lista');
+      box.innerHTML = '';
+      if (data) {
+        data.forEach(p => prikaziPoruku(p));
+      }
+    }
+
+    function prikaziPoruku(p) {
+      const box = document.getElementById('poruke-lista');
+      const div = document.createElement('div');
+      const jeMoja = trenutniKorisnikId && p.korisnik_id === trenutniKorisnikId;
+      div.className = `msg ${jeMoja ? 'mine' : 'other'}`;
+      div.textContent = p.sadrzaj;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('poruka-forma').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('poruka-input');
+      const tekst = input.value.trim();
+      if (!tekst || !trenutniRazgovorId) return;
+
+      input.value = '';
+      const novaPoruka = {
+        razgovor_id: trenutniRazgovorId,
+        sadrzaj: tekst
+      };
+      if (trenutniKorisnikId) {
+        novaPoruka.korisnik_id = trenutniKorisnikId;
+      }
+
+      const { error } = await db.from('poruka').insert([novaPoruka]);
+      if (error) {
+        alert('Greška pri slanju: ' + error.message);
+      }
+    };
+
+    db.channel('chat-kanal')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poruka' }, (payload) => {
+        if (payload.new.razgovor_id === trenutniRazgovorId) {
+          prikaziPoruku(payload.new);
+        }
+      })
+      .subscribe();
+
+    document.getElementById('nazad-btn').onclick = () => {
+      trenutniRazgovorId = null;
+      document.getElementById('chat-view').style.display = 'none';
+      document.getElementById('lista-view').style.display = 'block';
+      ucitajRazgovore();
+    };
+
+    init();
+  </script>
 </body>
 </html>
