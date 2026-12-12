@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Potvrda naloga</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <main>
+    <h1>Potvrda</h1>
+    <div class="card">
+      Poslali smo šestocifreni kod na <strong id="potvrda-email"></strong>.
+      Unesi ga ispod da završiš registraciju.
+    </div>
+    <form id="verify-form">
+      <input class="search-input code-input" type="text" name="kod" placeholder="000000"
+             inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"
+             title="Unesi 6 cifara" required>
+      <p class="form-msg" role="alert"></p>
+      <button class="btn" type="submit">Potvrdi</button>
+    </form>
+    <button class="btn btn-secondary" type="button" id="posalji-ponovo" disabled>Pošalji kod ponovo</button>
+    <p><a href="login.html">Nazad na Login</a></p>
+  </main>
+  <script src="auth.js"></script>
+</body>
+</html>
