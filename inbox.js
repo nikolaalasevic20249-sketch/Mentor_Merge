@@ -3,11 +3,15 @@
 // Potrebna je baza iz inbox_setup.sql i inbox_obavestenja.sql.
 
 const OBAVESTENJA = "obavestenja"; // posebna vrednost za aktivniId
+const OPSTI = "opsti";             // posebna vrednost za aktivniId: opšti razgovor (opsti_razgovor.sql)
+const OPSTI_LIMIT = 200;           // koliko poslednjih poruka opšteg razgovora učitavamo
 
 let ja = null;          // { id, ime, uloga }
 let razgovori = [];     // svi moji razgovori
 let obavestenja = [];   // moja obaveštenja (najnovija prva)
-let aktivniId = null;   // šta je otvoreno desno: id razgovora ili OBAVESTENJA
+let aktivniId = null;   // šta je otvoreno desno: id razgovora, OBAVESTENJA ili OPSTI
+let opstaPoslednja = null;  // poslednja poruka u opštem razgovoru (za pregled u listi)
+const imena = new Map();    // id korisnika -> { ime, uloga } (autori u opštem razgovoru)
 
 const $ = id => document.getElementById(id);
 
@@ -86,8 +90,30 @@ async function init() {
   // Studenti ne biraju sami s kim pričaju – razgovor počinje iz match-a
   $("novi-chat-btn").hidden = ja.uloga !== "mentor";
 
-  await Promise.all([ucitajRazgovore(), ucitajObavestenja()]);
+  imena.set(ja.id, { ime: ja.ime, uloga: ja.uloga });
+  await Promise.all([ucitajRazgovore(), ucitajObavestenja(), ucitajOpstuPoslednju()]);
   pretplatiSe();
+  await otvoriIzLinka();
+}
+
+// inbox.html?sa=<id korisnika> (npr. iz pretrage): otvori ili započni razgovor sa tom osobom
+async function otvoriIzLinka() {
+  const params = new URLSearchParams(location.search);
+  const osobaId = params.get("sa");
+  if (!osobaId) return;
+
+  // Ukloni parametar da se razgovor ne pravi ponovo pri osvežavanju stranice
+  params.delete("sa");
+  const ostatak = params.toString();
+  history.replaceState(null, "", location.pathname + (ostatak ? "?" + ostatak : ""));
+
+  if (osobaId === ja.id) return;
+
+  const postojeci = postojeciRazgovorSa(osobaId);
+  if (postojeci) return otvoriRazgovor(postojeci.id);
+
+  const greska = await napraviRazgovor("1na1", null, [osobaId]);
+  if (greska) alert("Razgovor nije moguće započeti: " + greska);
 }
 
 async function ucitajRazgovore() {
@@ -158,7 +184,65 @@ async function ucitajObavestenja() {
   if (aktivniId === OBAVESTENJA) prikaziObavestenja();
 }
 
+// ---------- Opšti razgovor: podaci ----------
+// Učitava imena autora koja još nemamo
+async function ucitajImena(ids) {
+  const nova = [...new Set(ids)].filter(id => id && !imena.has(id));
+  if (!nova.length) return;
+  const { data } = await db.from("profil").select("id, ime, uloga").in("id", nova);
+  (data || []).forEach(p => imena.set(p.id, { ime: p.ime, uloga: p.uloga }));
+  nova.forEach(id => { if (!imena.has(id)) imena.set(id, { ime: null, uloga: null }); });
+}
+
+function imeAutora(id) {
+  return imena.get(id)?.ime || "Nepoznat";
+}
+
+async function ucitajOpstuPoslednju() {
+  const { data, error } = await db
+    .from("opsta_poruka")
+    .select("*")
+    .order("datum_kreiranja", { ascending: false })
+    .limit(1);
+  if (error) return console.error("Opšti razgovor:", error.message);
+  opstaPoslednja = data[0] || null;
+  if (opstaPoslednja) await ucitajImena([opstaPoslednja.korisnik_id]);
+  prikaziListu();
+}
+
+function ikonaOpsti() {
+  const el = napravi("div", "avatar obav-ikona");
+  el.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>';
+  return el;
+}
+
 // ---------- LEVO: lista ----------
+function opstaStavka() {
+  const item = napravi("button", "razgovor-item zakacen");
+  item.type = "button";
+  if (aktivniId === OPSTI) item.classList.add("aktivan");
+
+  const tekst = napravi("div", "razgovor-tekst");
+  const red = napravi("div", "razgovor-red");
+  red.append(
+    napravi("div", "razgovor-ime", "Opšti razgovor"),
+    napravi("span", "razgovor-vreme", vreme(opstaPoslednja?.datum_kreiranja))
+  );
+
+  let pregled = "Razgovor za sve studente i mentore";
+  if (opstaPoslednja) {
+    const autor = opstaPoslednja.korisnik_id === ja.id
+      ? "Ti"
+      : (imeAutora(opstaPoslednja.korisnik_id).split(" ")[0]);
+    pregled = `${autor}: ${opstaPoslednja.sadrzaj}`;
+  }
+  tekst.append(red, napravi("div", "razgovor-pregled", pregled));
+
+  item.append(ikonaOpsti(), tekst);
+  item.onclick = otvoriOpsti;
+  return item;
+}
+
 function zakacenaStavka() {
   const neprocitano = obavestenja.filter(o => !o.procitano).length;
   const poslednje = obavestenja[0];
@@ -199,7 +283,7 @@ function prikaziListu() {
     (naslov(r) + " " + (r.naziv || "")).toLowerCase().includes(filter)
   );
 
-  const stavke = [zakacenaStavka()]; // Obaveštenja su uvek prva
+  const stavke = [zakacenaStavka(), opstaStavka()]; // Obaveštenja i opšti razgovor su uvek na vrhu
 
   if (!razgovori.length) {
     stavke.push(napravi("div", "lista-poruka",
@@ -354,16 +438,60 @@ async function otvoriRazgovor(id) {
   $("poruka-input").focus();
 }
 
-function prikaziPoruku(p) {
+// ---------- DESNO: opšti razgovor ----------
+async function otvoriOpsti() {
+  zaboraviNetomProcitana();
+  aktivniId = OPSTI;
+  prikaziPanel("chat");
+
+  $("chat-naslov").textContent = "Opšti razgovor";
+  $("chat-podnaslov").textContent = "Svi studenti i mentori";
+  $("chat-avatar").replaceWith(Object.assign(ikonaOpsti(), { id: "chat-avatar" }));
+  prikaziListu();
+
+  const box = $("poruke-lista");
+  box.replaceChildren(napravi("div", "lista-poruka", "Učitavanje..."));
+
+  const { data, error } = await db
+    .from("opsta_poruka")
+    .select("*")
+    .order("datum_kreiranja", { ascending: false })
+    .limit(OPSTI_LIMIT);
+
+  if (aktivniId !== OPSTI) return;
+  box.replaceChildren();
+  if (error) {
+    box.append(napravi("div", "lista-poruka", "Greška: " + error.message));
+    return;
+  }
+  const poruke = data.reverse(); // najstarije gore
+  await ucitajImena(poruke.map(p => p.korisnik_id));
+  if (aktivniId !== OPSTI) return;
+
+  if (!poruke.length) box.append(napravi("div", "lista-poruka", "Pošalji prvu poruku svima 👋"));
+  poruke.forEach(p => prikaziPoruku(p, imeSaUlogom(p.korisnik_id)));
+  $("poruka-input").focus();
+}
+
+function imeSaUlogom(id) {
+  const u = imena.get(id)?.uloga;
+  const uloga = u ? ULOGE[String(u).toLowerCase()] : null;
+  return imeAutora(id) + (uloga ? ` · ${uloga}` : "");
+}
+
+// autorIme: ako je zadato, prikazuje se iznad tuđe poruke (opšti razgovor)
+function prikaziPoruku(p, autorIme) {
   const box = $("poruke-lista");
   box.querySelector(".lista-poruka")?.remove();
 
-  const r = razgovori.find(x => x.id === p.razgovor_id);
+  const r = p.razgovor_id ? razgovori.find(x => x.id === p.razgovor_id) : null;
   const moja = p.korisnik_id === ja.id;
   const div = napravi("div", `msg ${moja ? "mine" : "other"}`);
 
-  // U grupi se iznad tuđe poruke vidi ko je piše
-  if (!moja && r?.tip === "grupa") {
+  // U grupi i opštem razgovoru se iznad tuđe poruke vidi ko je piše
+  if (!moja && autorIme) {
+    div.append(napravi("div", "msg-autor", autorIme));
+  } else if (!moja && r?.tip === "grupa") {
     const autor = r.clanovi.find(c => c.id === p.korisnik_id)?.ime || "Nepoznat";
     div.append(napravi("div", "msg-autor", autor));
   }
@@ -392,14 +520,17 @@ $("poruka-forma").onsubmit = async e => {
   e.preventDefault();
   const input = $("poruka-input");
   const tekst = input.value.trim();
-  if (!tekst || typeof aktivniId !== "number") return;
+  if (!tekst) return;
+  if (aktivniId !== OPSTI && typeof aktivniId !== "number") return;
 
   input.value = "";
-  const { error } = await db.from("poruka").insert([{
-    razgovor_id: aktivniId,
-    korisnik_id: ja.id,
-    sadrzaj: tekst
-  }]);
+  const { error } = aktivniId === OPSTI
+    ? await db.from("opsta_poruka").insert([{ korisnik_id: ja.id, sadrzaj: tekst }])
+    : await db.from("poruka").insert([{
+        razgovor_id: aktivniId,
+        korisnik_id: ja.id,
+        sadrzaj: tekst
+      }]);
   if (error) {
     alert("Greška pri slanju: " + error.message);
     input.value = tekst;
@@ -414,6 +545,12 @@ function pretplatiSe() {
       if (!r) return ucitajRazgovore(); // poruka iz razgovora koji još nemamo u listi
       r.poslednja = p;
       if (p.razgovor_id === aktivniId) prikaziPoruku(p);
+      prikaziListu();
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "opsta_poruka" }, async ({ new: p }) => {
+      await ucitajImena([p.korisnik_id]);
+      opstaPoslednja = p;
+      if (aktivniId === OPSTI) prikaziPoruku(p, imeSaUlogom(p.korisnik_id));
       prikaziListu();
     })
     .on("postgres_changes",
