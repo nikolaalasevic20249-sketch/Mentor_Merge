@@ -57,3 +57,20 @@ h1 { margin-bottom: 16px; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+[hidden] { display: none !important; }
+
+.top-login { position: fixed; top: 16px; right: 16px; }
+
+.top-login, .btn {
+  display: block;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 12px;
+  background: #1c1c1e;
+  color: white;
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn { width: 100%; margin-bottom: 12px; }
