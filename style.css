@@ -589,19 +589,25 @@ h2 {
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-/* 5. DONJA NAVIGACIJA (OSTAVLJENA ORIGINALNA) */
+/* 5. DONJA NAVIGACIJA (FLOATING & USKLAĐENA SA TEMOM) */
 .bottom-nav {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 72px;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88vw, 680px);
+  height: 68px;
   display: flex;
   gap: 8px;
   padding: 8px;
-  background: white;
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.1);
+  background: rgba(21, 27, 38, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid var(--border-card);
+  border-radius: var(--radius-card);
+  box-shadow:
+    0 14px 32px rgba(4, 6, 36, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
   z-index: 40;
 }
 
@@ -610,28 +616,39 @@ h2 {
   display: flex;
   justify-content: center;
   align-items: center;
-  border-radius: 12px;
-  transition: transform 0.15s, background 0.15s;
+  border-radius: var(--radius-btn);
+  border: 1px solid transparent;
+  transition: transform 0.2s var(--spring), background 0.2s ease, border-color 0.2s ease;
 }
 
 .bottom-nav a:hover {
-  background: #ececef;
-  transform: scale(1.05);
+  background: var(--bg-secondary-hover);
+  transform: scale(1.04);
+}
+
+.bottom-nav a:hover svg {
+  stroke: var(--text-primary);
 }
 
 .bottom-nav a[aria-current="page"] {
-  background: #dcdce0;
+  background: var(--accent-soft);
+  border-color: rgba(0, 229, 153, 0.35);
+}
+
+.bottom-nav a[aria-current="page"] svg {
+  stroke: var(--accent);
 }
 
 .bottom-nav svg {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   fill: none;
-  stroke: #1c1c1e;
+  stroke: var(--text-secondary);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: stroke 0.2s ease;
 }
 
 /* Pomoćne klase za ostale stranice */
