@@ -11,9 +11,21 @@ function vremeOdSada(isoDatum) {
   return `pre ${Math.floor(sati / 24)} dana`;
 }
 
+// Pretvara sliku u Base64 tekst (radi odmah bez podešavanja Storage-a)
+// Ili koristi Supabase Storage ako napraviš bucket "profil-slike"
+function fajlUBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 function AccountApp() {
   const [user, setUser] = useState(undefined);
   const [editMode, setEditMode] = useState(false);
+  const [cuvanjeUToku, setCuvanjeUToku] = useState(false);
   const [ime, setIme] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [paragrafi, setParagrafi] = useState([
@@ -27,12 +39,51 @@ function AccountApp() {
     opis: "Napravi tim na Home stranici ili podesi detalje u Edit modu."
   });
 
+  // 1. UČITAVANJE PODATAKA IZ TABELE "profil" PRI OTVARANJU STRANICE
   useEffect(() => {
     (async () => {
       const { data: { user: u } } = await db.auth.getUser();
       setUser(u || null);
-      if (u) {
-        if (typeof sacuvajKorisnikaUBazi === "function") await sacuvajKorisnikaUBazi(u);
+      if (!u) return;
+
+      if (typeof sacuvajKorisnikaUBazi === "function") {
+        await sacuvajKorisnikaUBazi(u);
+      }
+
+      // Povuci sačuvane podatke iz tabele "profil"
+      const { data: profilPodaci, error } = await db
+        .from("profil")
+        .select("*")
+        .eq("id", u.id)
+        .single();
+
+      if (error) {
+        console.error("Greška pri učitavanju profila iz baze:", error.message);
+      }
+
+      if (profilPodaci) {
+        setIme(profilPodaci.ime || u.user_metadata?.ime || u.email.split("@")[0]);
+        if (profilPodaci.avatar_url) setAvatarUrl(profilPodaci.avatar_url);
+
+        // Parsiraj opis (čuvamo paragrafe kao JSON niz ili običan tekst)
+        if (profilPodaci.opis) {
+          try {
+            const parsiraniParagrafi = JSON.parse(profilPodaci.opis);
+            if (Array.isArray(parsiraniParagrafi)) {
+              setParagrafi(parsiraniParagrafi);
+            } else {
+              setParagrafi([profilPodaci.opis]);
+            }
+          } catch {
+            setParagrafi([profilPodaci.opis]);
+          }
+        }
+
+        // Učitaj sačuvane slike iz kolone "slike" (jsonb)
+        if (Array.isArray(profilPodaci.slike)) {
+          setSlike(profilPodaci.slike);
+        }
+      } else {
         setIme(u.user_metadata?.ime || u.email.split("@")[0]);
       }
     })();
@@ -53,14 +104,57 @@ function AccountApp() {
 
   const jeMentor = (user.user_metadata?.uloga || "").toLowerCase() === "mentor";
 
+  // Dodavanje avatara
+  async function promeniAvatar(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const base64 = await fajlUBase64(file);
+    setAvatarUrl(base64);
+  }
+
+  // Dodavanje slika u galeriju
+  async function dodajSlike(e) {
+    const fajlovi = Array.from(e.target.files);
+    if (fajlovi.length === 0) return;
+    const noveSlike = await Promise.all(fajlovi.map((f) => fajlUBase64(f)));
+    setSlike([...slike, ...noveSlike]);
+  }
+
+  // 2. ČUVANJE SVIH IZMENA U TABELU "profil"
   async function sacuvajSve() {
-    if (ime.trim()) {
-      const { data: { user: azuriran } } = await db.auth.updateUser({ data: { ime: ime.trim() } });
-      if (azuriran && typeof sacuvajKorisnikaUBazi === "function") {
-        await sacuvajKorisnikaUBazi(azuriran, ime.trim());
-      }
+    setCuvanjeUToku(true);
+    const cistoIme = ime.trim() || user.email.split("@")[0];
+    const cistiParagrafi = paragrafi.map((p) => p.trim()).filter(Boolean);
+
+    // Ažuriraj ime u Auth metapodacima
+    const { data: { user: azuriran } } = await db.auth.updateUser({
+      data: { ime: cistoIme }
+    });
+    if (azuriran && typeof sacuvajKorisnikaUBazi === "function") {
+      await sacuvajKorisnikaUBazi(azuriran, cistoIme);
     }
-    setParagrafi(paragrafi.map((p) => p.trim()).filter(Boolean));
+
+    // Upis u Supabase tabelu "profil"
+    const { error } = await db
+      .from("profil")
+      .update({
+        ime: cistoIme,
+        opis: JSON.stringify(cistiParagrafi),
+        avatar_url: avatarUrl || null,
+        slike: slike
+      })
+      .eq("id", user.id);
+
+    setCuvanjeUToku(false);
+
+    if (error) {
+      console.error("Greška pri čuvanju u tabelu profil:", error.message);
+      alert("Greška pri čuvanju: " + error.message);
+      return;
+    }
+
+    setIme(cistoIme);
+    setParagrafi(cistiParagrafi);
     setEditMode(false);
   }
 
@@ -87,7 +181,7 @@ function AccountApp() {
               )}
               {editMode && (
                 <label className="avatar-upload-badge">
-                  <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && setAvatarUrl(URL.createObjectURL(e.target.files[0]))} />
+                  <input type="file" accept="image/*" hidden onChange={promeniAvatar} />
                   <span>+ Slika</span>
                 </label>
               )}
@@ -150,13 +244,7 @@ function AccountApp() {
             <h3>Slike i radovi</h3>
             {editMode && (
               <label className="tag-pill">
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={(e) => setSlike([...slike, ...Array.from(e.target.files).map((f) => URL.createObjectURL(f))])}
-                />
+                <input type="file" accept="image/*" multiple hidden onChange={dodajSlike} />
                 <span>+ Dodaj slike</span>
               </label>
             )}
@@ -207,7 +295,11 @@ function AccountApp() {
         {/* 4. Sačuvaj & Logout */}
         <section className="bubble-card">
           <div className="account-actions-row">
-            {editMode && <button type="button" className="btn" onClick={sacuvajSve}>Sačuvaj izmene</button>}
+            {editMode && (
+              <button type="button" className="btn" onClick={sacuvajSve} disabled={cuvanjeUToku}>
+                {cuvanjeUToku ? "Čuvanje..." : "Sačuvaj izmene"}
+              </button>
+            )}
             <button type="button" className="btn btn-bubble-soft" onClick={() => logout()}>Logout</button>
           </div>
         </section>
