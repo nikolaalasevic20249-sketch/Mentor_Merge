@@ -3,15 +3,156 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Home</title>
+  <title>Home — MentorMatch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <main>
-    <h1>Home</h1>
-    <div class="card">Ovde će biti objave mentora.</div>
+  <div class="bg-orb orb-blue" aria-hidden="true"></div>
+  <div class="bg-orb orb-pink" aria-hidden="true"></div>
+
+  <main class="home-main">
+    <!-- GUEST PRIKAZ -->
+    <section class="guest-welcome bubble-card" hidden>
+      <div class="bubble-badge">Dobrodošli</div>
+      <h1>Pronađi mentora ili sklopi svoj tim</h1>
+      <p class="subtitle">Poveži se sa mentorima i studentima na nekoliko klikova, brzo i jednostavno.</p>
+      <div class="welcome-actions">
+        <a class="btn" href="signup.html">Napravi nalog</a>
+        <a class="btn btn-bubble-soft" href="login.html">Uloguj se</a>
+      </div>
+    </section>
+
+    <!-- GLAVNI BENTO HOME -->
+    <section class="user-home" hidden>
+      <header class="home-header">
+        <div>
+          <span class="greeting-pill" id="role-pill">Student</span>
+          <h1 id="welcome-title">Zdravo!</h1>
+        </div>
+        <a href="inbox.html" class="notif-bubble" aria-label="Obaveštenja i poruke">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="notif-dot" id="home-notif-dot" hidden></span>
+        </a>
+      </header>
+
+      <div class="bento-grid">
+        <!-- 1. LEVO: Željene lekcije (kreće 0 / 3) -->
+        <article class="bubble-card lessons-bubble">
+          <div class="bubble-card-header">
+            <h2 id="lessons-title">Željene lekcije</h2>
+            <span class="mini-hint" id="lessons-counter">0 / 3</span>
+          </div>
+
+          <div class="lessons-circles" id="lessons-slots">
+            <button type="button" class="lesson-circle empty" data-slot="0" aria-label="Dodaj lekciju">
+              <span class="plus-sign">+</span>
+            </button>
+            <button type="button" class="lesson-circle empty" data-slot="1" aria-label="Dodaj lekciju">
+              <span class="plus-sign">+</span>
+            </button>
+            <button type="button" class="lesson-circle empty" data-slot="2" aria-label="Dodaj lekciju">
+              <span class="plus-sign">+</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- 2. DESNO PODELJENO: Profil + Moj tim -->
+        <div class="right-split-stack">
+          <a href="account.html#profil" class="bubble-card mini-split-card">
+            <div class="split-avatar">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+            </div>
+            <div class="split-info">
+              <strong id="home-user-name">Moj profil</strong>
+              <p id="home-user-desc">Pregledaj i uredi svoj lični nalog i biografiju.</p>
+            </div>
+            <span class="mini-chevron">›</span>
+          </a>
+
+          <a href="account.html#tim" class="bubble-card mini-split-card" id="home-team-mini">
+            <div class="split-avatar">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="8.5" r="2.5"/>
+                <circle cx="7.5" cy="14" r="2"/>
+                <circle cx="16.5" cy="14" r="2"/>
+              </svg>
+            </div>
+            <div class="split-info">
+              <strong id="home-team-mini-title">Moj tim</strong>
+              <p id="home-team-mini-desc">Nisi još u timu — podesi timski profil.</p>
+            </div>
+            <span class="mini-chevron">›</span>
+          </a>
+        </div>
+
+        <!-- 3. DONJA KARTICA: Napravi svoj tim -->
+        <button type="button" class="bubble-card team-bubble" id="team-action-card">
+          <div class="team-emblem">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="12" cy="8.5" r="2"/>
+              <circle cx="8.5" cy="14" r="2"/>
+              <circle cx="15.5" cy="14" r="2"/>
+            </svg>
+          </div>
+          <div class="team-text">
+            <h2 id="team-card-title">Napravi svoj tim</h2>
+            <p id="team-card-desc">Okupi ekipu studenata, izaberi 1 lekciju i pronađite mentora zajedno.</p>
+          </div>
+          <span class="bubble-arrow">›</span>
+        </button>
+      </div>
+    </section>
   </main>
 
+  <!-- MODAL: Lekcija -->
+  <div class="modal-backdrop" id="lesson-modal" hidden>
+    <div class="bubble-card modal-bubble">
+      <h3>Izaberi privremenu lekciju</h3>
+      <p class="subtitle">Mentori će te pronalaziti po lekcijama koje ovde postaviš.</p>
+      <input type="text" class="bubble-input" id="lesson-input" placeholder="npr. Baze podataka, Engleski B2...">
+      <div class="quick-tags">
+        <button type="button" class="tag-pill" data-tag="Matematika 1">Matematika 1</button>
+        <button type="button" class="tag-pill" data-tag="Programiranje">Programiranje</button>
+        <button type="button" class="tag-pill" data-tag="Fizika">Fizika</button>
+        <button type="button" class="tag-pill" data-tag="Dizajn">Dizajn</button>
+      </div>
+      <div class="modal-buttons">
+        <button type="button" class="btn btn-bubble-soft" id="remove-lesson-btn">Ukloni</button>
+        <button type="button" class="btn" id="save-lesson-btn">Sačuvaj</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Kreiranje tima -->
+  <div class="modal-backdrop" id="team-modal" hidden>
+    <div class="bubble-card modal-bubble">
+      <h3>Napravi svoj tim</h3>
+      <p class="subtitle">Postaješ admin tima i biraš 1 privremeni predmet koji tim traži.</p>
+      <input type="text" class="bubble-input" id="team-name-input" placeholder="Ime tima (npr. CodeBubbles)">
+      <input type="text" class="bubble-input" id="team-lesson-input" placeholder="Predmet koji tim traži (1 max)">
+      <div class="visibility-toggle">
+        <label class="vis-option">
+          <input type="radio" name="team-vis" value="public" checked>
+          <span>Public tim</span>
+        </label>
+        <label class="vis-option">
+          <input type="radio" name="team-vis" value="private">
+          <span>Private (kod)</span>
+        </label>
+      </div>
+      <div class="modal-buttons">
+        <button type="button" class="btn btn-bubble-soft" id="close-team-modal">Otkaži</button>
+        <button type="button" class="btn" id="create-team-btn">Kreiraj tim</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NJIHOVA DONJA NAVIGACIJA -->
   <nav class="bottom-nav">
     <a href="index.html" aria-label="Home" aria-current="page">
       <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
@@ -26,5 +167,8 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
     </a>
   </nav>
+
+  <script src="auth.js"></script>
+  <script src="home.js"></script>
 </body>
 </html>

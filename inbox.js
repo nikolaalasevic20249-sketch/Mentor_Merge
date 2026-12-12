@@ -1,0 +1,540 @@
+// ===== INBOX =====
+// Koristi "db" iz auth.js (auth.js se učitava pre ovog fajla).
+// Potrebna je baza iz inbox_setup.sql i inbox_obavestenja.sql.
+
+const OBAVESTENJA = "obavestenja"; // posebna vrednost za aktivniId
+
+let ja = null;          // { id, ime, uloga }
+let razgovori = [];     // svi moji razgovori
+let obavestenja = [];   // moja obaveštenja (najnovija prva)
+let aktivniId = null;   // šta je otvoreno desno: id razgovora ili OBAVESTENJA
+
+const $ = id => document.getElementById(id);
+
+// ---------- Pomoćne funkcije ----------
+function napravi(tag, klasa, tekst) {
+  const el = document.createElement(tag);
+  if (klasa) el.className = klasa;
+  if (tekst !== undefined) el.textContent = tekst;
+  return el;
+}
+
+function inicijali(ime) {
+  const delovi = (ime || "?").trim().split(/\s+/);
+  return ((delovi[0]?.[0] || "?") + (delovi[1]?.[0] || "")).toUpperCase();
+}
+
+function vreme(d) {
+  if (!d) return "";
+  const datum = new Date(d);
+  const danas = new Date();
+  if (datum.toDateString() === danas.toDateString()) {
+    return datum.toLocaleTimeString("sr-RS", { hour: "2-digit", minute: "2-digit" });
+  }
+  return datum.toLocaleDateString("sr-RS", { day: "numeric", month: "numeric" });
+}
+
+function ikonaZvona() {
+  const el = napravi("div", "avatar obav-ikona");
+  el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+  return el;
+}
+
+// ---------- Ime razgovora zavisi od toga ko gleda ----------
+// Student vidi ime mentora.
+// Mentor vidi ime studenta (1 na 1) ili naziv grupe.
+function naslov(r) {
+  if (ja.uloga === "mentor") {
+    if (r.tip === "grupa") return r.naziv || "Grupa";
+    const drugi = r.clanovi.find(c => c.id !== ja.id);
+    return drugi?.ime || "Student";
+  }
+  return r.mentor?.ime || "Mentor";
+}
+
+function podnaslov(r) {
+  if (r.tip === "grupa") {
+    const broj = r.clanovi.length;
+    return ja.uloga === "mentor" ? `Grupa · ${broj} članova` : `Grupa „${r.naziv || ""}“ · ${broj} članova`;
+  }
+  return ja.uloga === "mentor" ? "Student" : "Mentor";
+}
+
+function avatar(r) {
+  const el = napravi("div", "avatar", inicijali(naslov(r)));
+  if (r.tip === "grupa" && ja.uloga === "mentor") el.classList.add("grupa");
+  return el;
+}
+
+// ---------- Učitavanje ----------
+async function init() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return; // auth.js prikazuje poruku za goste
+
+  const { data: profil } = await db
+    .from("profil")
+    .select("id, ime, uloga")
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  ja = profil || {
+    id: session.user.id,
+    ime: session.user.user_metadata?.ime || "",
+    uloga: session.user.user_metadata?.uloga
+  };
+
+  // Studenti ne biraju sami s kim pričaju – razgovor počinje iz match-a
+  $("novi-chat-btn").hidden = ja.uloga !== "mentor";
+
+  await Promise.all([ucitajRazgovore(), ucitajObavestenja()]);
+  pretplatiSe();
+}
+
+async function ucitajRazgovore() {
+  const { data, error } = await db
+    .from("razgovor")
+    .select(`
+      razgovor_id, tip, naziv, datum_kreiranja,
+      mentor:profil!razgovor_mentor_fk ( id, ime ),
+      clanovi:razgovor_clan ( profil ( id, ime, uloga ) )
+    `)
+    .order("datum_kreiranja", { ascending: false });
+
+  if (error) {
+    $("razgovori-lista").replaceChildren(napravi("div", "lista-poruka", "Greška: " + error.message));
+    return;
+  }
+
+  razgovori = (data || [])
+    .map(r => ({
+      id: r.razgovor_id,
+      tip: r.tip,
+      naziv: r.naziv,
+      kreiran: r.datum_kreiranja,
+      mentor: r.mentor,
+      clanovi: (r.clanovi || []).map(c => c.profil).filter(Boolean),
+      poslednja: null
+    }))
+    .filter(r => r.clanovi.some(c => c.id === ja.id)); // samo razgovori u kojima sam
+
+  // Poslednja poruka za svaki razgovor (pregled u listi)
+  const ids = razgovori.map(r => r.id);
+  if (ids.length) {
+    const { data: poruke } = await db
+      .from("poruka")
+      .select("razgovor_id, sadrzaj, korisnik_id, datum_kreiranja")
+      .in("razgovor_id", ids)
+      .order("datum_kreiranja", { ascending: false })
+      .limit(500);
+    (poruke || []).forEach(p => {
+      const r = razgovori.find(x => x.id === p.razgovor_id);
+      if (r && !r.poslednja) r.poslednja = p;
+    });
+  }
+
+  prikaziListu();
+  if (aktivniId === OBAVESTENJA) prikaziObavestenja(); // dugmad "Otvori/Započni" zavise od razgovora
+}
+
+async function ucitajObavestenja() {
+  const { data, error } = await db
+    .from("obavestenje")
+    .select(`
+      obavestenje_id, tip, tekst, procitano, datum_kreiranja, razgovor_id,
+      osoba:profil!obavestenje_osoba_fk ( id, ime, uloga )
+    `)
+    .eq("korisnik_id", ja.id)
+    .order("datum_kreiranja", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    console.error("Obaveštenja:", error.message);
+    obavestenja = [];
+  } else {
+    obavestenja = data || [];
+  }
+
+  prikaziListu();
+  if (aktivniId === OBAVESTENJA) prikaziObavestenja();
+}
+
+// ---------- LEVO: lista ----------
+function zakacenaStavka() {
+  const neprocitano = obavestenja.filter(o => !o.procitano).length;
+  const poslednje = obavestenja[0];
+
+  const item = napravi("button", "razgovor-item zakacen");
+  item.type = "button";
+  if (aktivniId === OBAVESTENJA) item.classList.add("aktivan");
+
+  const tekst = napravi("div", "razgovor-tekst");
+  const red = napravi("div", "razgovor-red");
+  red.append(
+    napravi("div", "razgovor-ime", "Obaveštenja"),
+    napravi("span", "razgovor-vreme", vreme(poslednje?.datum_kreiranja))
+  );
+
+  const red2 = napravi("div", "razgovor-red");
+  const pregled = napravi("div", "razgovor-pregled", poslednje ? poslednje.tekst : "Ovde stižu tvoji match-evi");
+  if (neprocitano) pregled.classList.add("novo");
+  red2.append(pregled);
+  if (neprocitano) red2.append(napravi("span", "badge", neprocitano > 99 ? "99+" : String(neprocitano)));
+
+  tekst.append(red, red2);
+  item.append(ikonaZvona(), tekst);
+  item.onclick = otvoriObavestenja;
+  return item;
+}
+
+function prikaziListu() {
+  if (!ja) return;
+  const kontejner = $("razgovori-lista");
+  const filter = $("pretraga").value.trim().toLowerCase();
+
+  // Najnovija aktivnost ide gore
+  const sortirani = [...razgovori].sort((a, b) =>
+    new Date(b.poslednja?.datum_kreiranja || b.kreiran) - new Date(a.poslednja?.datum_kreiranja || a.kreiran)
+  );
+  const vidljivi = sortirani.filter(r =>
+    (naslov(r) + " " + (r.naziv || "")).toLowerCase().includes(filter)
+  );
+
+  const stavke = [zakacenaStavka()]; // Obaveštenja su uvek prva
+
+  if (!razgovori.length) {
+    stavke.push(napravi("div", "lista-poruka",
+      ja.uloga === "mentor"
+        ? "Još nemaš razgovore. Kad dobiješ match, klikni \"+ Novi\" ili otvori Obaveštenja."
+        : "Još nemaš razgovore. Kad dobiješ match sa mentorom, razgovor započinješ iz Obaveštenja."));
+  } else if (!vidljivi.length) {
+    stavke.push(napravi("div", "lista-poruka", "Nema rezultata."));
+  }
+
+  vidljivi.forEach(r => {
+    const item = napravi("button", "razgovor-item");
+    item.type = "button";
+    if (r.id === aktivniId) item.classList.add("aktivan");
+
+    const tekst = napravi("div", "razgovor-tekst");
+    const red = napravi("div", "razgovor-red");
+    const ime = napravi("div", "razgovor-ime", naslov(r));
+    if (r.tip === "grupa" && ja.uloga !== "mentor") {
+      ime.append(" ", napravi("small", "", `· ${r.naziv || "Grupa"}`));
+    }
+    red.append(ime, napravi("span", "razgovor-vreme", vreme(r.poslednja?.datum_kreiranja)));
+
+    let pregled = "Nema poruka";
+    if (r.poslednja) {
+      const autor = r.poslednja.korisnik_id === ja.id
+        ? "Ti: "
+        : r.tip === "grupa"
+          ? (r.clanovi.find(c => c.id === r.poslednja.korisnik_id)?.ime?.split(" ")[0] || "") + ": "
+          : "";
+      pregled = autor + r.poslednja.sadrzaj;
+    }
+    tekst.append(red, napravi("div", "razgovor-pregled", pregled));
+
+    item.append(avatar(r), tekst);
+    item.onclick = () => otvoriRazgovor(r.id);
+    stavke.push(item);
+  });
+
+  kontejner.replaceChildren(...stavke);
+}
+
+$("pretraga").addEventListener("input", prikaziListu);
+
+// ---------- DESNO: prikaz panela ----------
+function prikaziPanel(koji) {
+  $("prazan-chat").hidden = koji !== "prazno";
+  $("aktivni-chat").hidden = koji !== "chat";
+  $("obavestenja-view").hidden = koji !== "obavestenja";
+  $("inbox").classList.toggle("chat-otvoren", koji !== "prazno");
+}
+
+// ---------- DESNO: obaveštenja ----------
+async function otvoriObavestenja() {
+  aktivniId = OBAVESTENJA;
+  prikaziPanel("obavestenja");
+  prikaziObavestenja();
+  prikaziListu();
+
+  // Označi sve kao pročitano (kartice ostaju istaknute dok se ne zatvore)
+  const neprocitana = obavestenja.filter(o => !o.procitano);
+  if (!neprocitana.length) return;
+  const { error } = await db
+    .from("obavestenje")
+    .update({ procitano: true })
+    .eq("korisnik_id", ja.id)
+    .eq("procitano", false);
+  if (!error) {
+    neprocitana.forEach(o => { o.procitano = true; o.netomProcitano = true; });
+    prikaziListu();
+  }
+}
+
+function postojeciRazgovorSa(osobaId) {
+  return razgovori.find(r => r.tip === "1na1" && r.clanovi.some(c => c.id === osobaId));
+}
+
+function prikaziObavestenja() {
+  const lista = $("obavestenja-lista");
+
+  if (!obavestenja.length) {
+    lista.replaceChildren(napravi("div", "lista-poruka",
+      "Još nema obaveštenja. Ovde ćeš videti nove match-eve i druge novosti."));
+    return;
+  }
+
+  lista.replaceChildren(...obavestenja.map(o => {
+    const kartica = napravi("div", "obav-kartica");
+    if (!o.procitano || o.netomProcitano) kartica.classList.add("novo");
+
+    const ikona = o.osoba
+      ? napravi("div", "avatar", inicijali(o.osoba.ime))
+      : ikonaZvona();
+
+    const tekst = napravi("div", "obav-tekst");
+    tekst.append(napravi("div", "", o.tekst), napravi("div", "obav-vreme", vreme(o.datum_kreiranja)));
+    kartica.append(ikona, tekst);
+
+    // Dugme: match -> razgovor sa tom osobom, grupa -> otvori grupu
+    if (o.tip === "match" && o.osoba) {
+      const postojeci = postojeciRazgovorSa(o.osoba.id);
+      const dugme = napravi("button", "obav-btn", postojeci ? "Otvori razgovor" : "Započni razgovor");
+      dugme.type = "button";
+      dugme.onclick = async () => {
+        if (postojeci) return otvoriRazgovor(postojeci.id);
+        dugme.disabled = true;
+        const greska = await napraviRazgovor("1na1", null, [o.osoba.id]);
+        if (greska) { alert(greska); dugme.disabled = false; }
+      };
+      kartica.append(dugme);
+    } else if (o.tip === "grupa" && o.razgovor_id && razgovori.some(r => r.id === o.razgovor_id)) {
+      const dugme = napravi("button", "obav-btn", "Otvori grupu");
+      dugme.type = "button";
+      dugme.onclick = () => otvoriRazgovor(o.razgovor_id);
+      kartica.append(dugme);
+    }
+
+    return kartica;
+  }));
+}
+
+// ---------- DESNO: otvoren razgovor ----------
+async function otvoriRazgovor(id) {
+  const r = razgovori.find(x => x.id === id);
+  if (!r) return;
+  zaboraviNetomProcitana();
+  aktivniId = id;
+  prikaziPanel("chat");
+
+  $("chat-naslov").textContent = naslov(r);
+  $("chat-podnaslov").textContent = podnaslov(r);
+  $("chat-avatar").replaceWith(Object.assign(avatar(r), { id: "chat-avatar" }));
+  prikaziListu();
+
+  const box = $("poruke-lista");
+  box.replaceChildren(napravi("div", "lista-poruka", "Učitavanje..."));
+
+  const { data, error } = await db
+    .from("poruka")
+    .select("*")
+    .eq("razgovor_id", id)
+    .order("datum_kreiranja", { ascending: true });
+
+  if (aktivniId !== id) return; // u međuvremenu otvoreno nešto drugo
+  box.replaceChildren();
+  if (error) {
+    box.append(napravi("div", "lista-poruka", "Greška: " + error.message));
+    return;
+  }
+  if (!data.length) box.append(napravi("div", "lista-poruka", "Pošalji prvu poruku 👋"));
+  data.forEach(prikaziPoruku);
+  $("poruka-input").focus();
+}
+
+function prikaziPoruku(p) {
+  const box = $("poruke-lista");
+  box.querySelector(".lista-poruka")?.remove();
+
+  const r = razgovori.find(x => x.id === p.razgovor_id);
+  const moja = p.korisnik_id === ja.id;
+  const div = napravi("div", `msg ${moja ? "mine" : "other"}`);
+
+  // U grupi se iznad tuđe poruke vidi ko je piše
+  if (!moja && r?.tip === "grupa") {
+    const autor = r.clanovi.find(c => c.id === p.korisnik_id)?.ime || "Nepoznat";
+    div.append(napravi("div", "msg-autor", autor));
+  }
+  div.append(napravi("div", "", p.sadrzaj), napravi("div", "msg-vreme", vreme(p.datum_kreiranja)));
+
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function zaboraviNetomProcitana() {
+  obavestenja.forEach(o => delete o.netomProcitano);
+}
+
+// Strelica "nazad" (vidi se samo na telefonu)
+document.querySelectorAll(".inbox-chat .back-btn").forEach(b => {
+  b.onclick = () => {
+    zaboraviNetomProcitana();
+    aktivniId = null;
+    prikaziPanel("prazno");
+    prikaziListu();
+  };
+});
+
+// ---------- Slanje poruke ----------
+$("poruka-forma").onsubmit = async e => {
+  e.preventDefault();
+  const input = $("poruka-input");
+  const tekst = input.value.trim();
+  if (!tekst || typeof aktivniId !== "number") return;
+
+  input.value = "";
+  const { error } = await db.from("poruka").insert([{
+    razgovor_id: aktivniId,
+    korisnik_id: ja.id,
+    sadrzaj: tekst
+  }]);
+  if (error) {
+    alert("Greška pri slanju: " + error.message);
+    input.value = tekst;
+  }
+};
+
+// ---------- Realtime: poruke, razgovori, obaveštenja ----------
+function pretplatiSe() {
+  db.channel("inbox-" + ja.id)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "poruka" }, ({ new: p }) => {
+      const r = razgovori.find(x => x.id === p.razgovor_id);
+      if (!r) return ucitajRazgovore(); // poruka iz razgovora koji još nemamo u listi
+      r.poslednja = p;
+      if (p.razgovor_id === aktivniId) prikaziPoruku(p);
+      prikaziListu();
+    })
+    .on("postgres_changes",
+      { event: "INSERT", schema: "public", table: "razgovor_clan", filter: `korisnik_id=eq.${ja.id}` },
+      () => ucitajRazgovore() // neko je započeo razgovor sa mnom ili me dodao u grupu
+    )
+    .on("postgres_changes",
+      { event: "INSERT", schema: "public", table: "obavestenje", filter: `korisnik_id=eq.${ja.id}` },
+      () => ucitajObavestenja() // novi match ili drugo obaveštenje
+    )
+    .subscribe();
+}
+
+// ---------- Novi razgovor (samo mentor, samo matchovani studenti) ----------
+let modalTip = "1na1";
+let ljudi = [];
+const izabrani = new Set();
+
+function modalPoruka(tekst) {
+  $("novi-modal").querySelector(".form-msg").textContent = tekst;
+}
+
+$("novi-chat-btn").onclick = async () => {
+  if (ja.uloga !== "mentor") return;
+  izabrani.clear();
+  $("ljudi-pretraga").value = "";
+  $("grupa-naziv").value = "";
+  modalPoruka("");
+  $("modal-tabovi").hidden = false;
+  postaviTip("1na1");
+  $("novi-modal").hidden = false;
+
+  $("ljudi-lista").replaceChildren(napravi("div", "lista-poruka", "Učitavanje..."));
+  const { data, error } = await db
+    .from("match_par")
+    .select("student:profil!match_par_student_fk ( id, ime )")
+    .eq("mentor_id", ja.id);
+  if (error) return modalPoruka("Greška: " + error.message);
+
+  ljudi = (data || [])
+    .map(m => m.student)
+    .filter(Boolean)
+    .sort((a, b) => (a.ime || "").localeCompare(b.ime || "", "sr"));
+  prikaziLjude();
+};
+
+function postaviTip(tip) {
+  modalTip = tip;
+  const grupa = tip === "grupa";
+  $("modal-naslov").textContent = grupa ? "Nova grupa" : "Razgovor sa studentom";
+  $("grupa-naziv").hidden = !grupa;
+  $("napravi-grupu").hidden = !grupa;
+  $("modal-tabovi").querySelectorAll("button").forEach(b =>
+    b.classList.toggle("aktivan", b.dataset.tip === tip)
+  );
+  prikaziLjude();
+}
+
+$("modal-tabovi").querySelectorAll("button").forEach(b => {
+  b.onclick = () => postaviTip(b.dataset.tip);
+});
+
+function prikaziLjude() {
+  const lista = $("ljudi-lista");
+  const filter = $("ljudi-pretraga").value.trim().toLowerCase();
+  const vidljivi = ljudi.filter(o => (o.ime || "").toLowerCase().includes(filter));
+
+  if (!vidljivi.length) {
+    lista.replaceChildren(napravi("div", "lista-poruka",
+      ljudi.length ? "Nema rezultata." : "Još nemaš match-eve sa studentima."));
+    return;
+  }
+
+  lista.replaceChildren(...vidljivi.map(o => {
+    const red = napravi(modalTip === "grupa" ? "label" : "button", "osoba");
+    if (modalTip === "grupa") {
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = izabrani.has(o.id);
+      cb.onchange = () => (cb.checked ? izabrani.add(o.id) : izabrani.delete(o.id));
+      red.append(cb);
+    } else {
+      red.type = "button";
+      red.onclick = async () => {
+        const greska = await napraviRazgovor("1na1", null, [o.id]);
+        if (greska) modalPoruka(greska);
+      };
+    }
+    red.append(napravi("div", "avatar", inicijali(o.ime)), napravi("span", "", o.ime || "Bez imena"));
+    return red;
+  }));
+}
+
+$("ljudi-pretraga").addEventListener("input", prikaziLjude);
+
+$("napravi-grupu").onclick = async () => {
+  const naziv = $("grupa-naziv").value.trim();
+  if (!naziv) return modalPoruka("Upiši naziv grupe.");
+  if (!izabrani.size) return modalPoruka("Izaberi bar jednog studenta.");
+  const greska = await napraviRazgovor("grupa", naziv, [...izabrani]);
+  if (greska) modalPoruka(greska);
+};
+
+// Vraća tekst greške, ili null ako je uspelo
+async function napraviRazgovor(tip, naziv, clanovi) {
+  const { data: id, error } = await db.rpc("napravi_razgovor", {
+    p_tip: tip,
+    p_naziv: naziv,
+    p_clanovi: clanovi
+  });
+  if (error) return error.message;
+
+  $("novi-modal").hidden = true;
+  await ucitajRazgovore();
+  otvoriRazgovor(Number(id));
+  return null;
+}
+
+$("modal-otkazi").onclick = () => ($("novi-modal").hidden = true);
+$("novi-modal").addEventListener("click", e => {
+  if (e.target.id === "novi-modal") $("novi-modal").hidden = true;
+});
+
+init();

@@ -5,12 +5,200 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inbox</title>
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    /* Inbox koristi širu stranicu od ostalih */
+    .inbox-page main { max-width: 1100px; padding: 16px 16px 0; }
+
+    .inbox {
+      display: flex;
+      height: calc(100dvh - 72px - 32px);
+      background: white;
+      color: #1c1c1e;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
+    }
+
+    /* ---------- LEVO: lista razgovora ---------- */
+    .inbox-lista {
+      width: 340px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #ececef;
+    }
+    .lista-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 8px; }
+    .lista-header h1 { margin: 0; font-size: 24px; color: #1c1c1e; }
+    .novi-btn { padding: 8px 14px; border-radius: 12px; border: none; background: #1c1c1e; color: white; font: inherit; cursor: pointer; }
+    .inbox-pretraga {
+      margin: 0 16px 8px; padding: 10px 14px; border-radius: 12px;
+      border: none; background: #f2f2f7; color: #1c1c1e; font: inherit; outline: none;
+    }
+    #razgovori-lista { flex: 1; overflow-y: auto; }
+    .lista-poruka { padding: 24px 16px; color: #666; text-align: center; font-size: 14px; }
+
+    .razgovor-item {
+      display: flex; gap: 12px; align-items: center;
+      width: 100%; padding: 12px 16px;
+      border: none; background: none; color: #1c1c1e; font: inherit; text-align: left; cursor: pointer;
+    }
+    .razgovor-item:hover { background: #f5f5f7; }
+    .razgovor-item.aktivan { background: #ececef; }
+    .razgovor-tekst { flex: 1; min-width: 0; }
+    .razgovor-red { display: flex; justify-content: space-between; gap: 8px; }
+    .razgovor-ime { font-weight: 600; color: #1c1c1e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .razgovor-ime small { font-weight: 400; color: #666; }
+    .razgovor-vreme { font-size: 12px; color: #888; flex-shrink: 0; }
+    .razgovor-pregled { font-size: 14px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .avatar {
+      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: #dcdce0; color: #1c1c1e; font-weight: 600; font-size: 15px;
+    }
+    .avatar.grupa { background: #1c1c1e; color: white; }
+
+    /* ---------- DESNO: otvoren razgovor ---------- */
+    .inbox-chat { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #f5f5f7; }
+    .prazno { margin: auto; color: #888; text-align: center; padding: 24px; }
+    #aktivni-chat, #obavestenja-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+    /* ---------- Obaveštenja: zakačena stavka + lista ---------- */
+    .razgovor-item.zakacen { border-bottom: 1px solid #ececef; }
+    .obav-ikona { background: #1c1c1e; }
+    .obav-ikona svg { width: 22px; height: 22px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .badge {
+      min-width: 20px; padding: 2px 6px; border-radius: 10px;
+      background: #ff3b30; color: white; font-size: 12px; font-weight: 600; text-align: center;
+    }
+    .razgovor-pregled.novo { color: #1c1c1e; font-weight: 600; }
+
+    .obav-lista { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .obav-kartica { display: flex; gap: 12px; align-items: center; background: white; color: #1c1c1e; border-radius: 16px; padding: 14px; }
+    .obav-kartica.novo { box-shadow: inset 4px 0 0 #1c1c1e; }
+    .obav-tekst { flex: 1; min-width: 0; }
+    .obav-vreme { font-size: 12px; color: #888; margin-top: 2px; }
+    .obav-btn { padding: 8px 12px; border-radius: 12px; border: none; background: #1c1c1e; color: white; font: inherit; font-size: 14px; cursor: pointer; flex-shrink: 0; }
+    .obav-btn:disabled { opacity: 0.5; cursor: default; }
+
+    .chat-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: white; color: #1c1c1e; border-bottom: 1px solid #ececef; }
+    .chat-header strong { display: block; color: #1c1c1e; }
+    .chat-podnaslov { font-size: 13px; color: #666; }
+    .back-btn { display: none; background: none; border: none; font-size: 22px; cursor: pointer; padding: 0 4px; color: #1c1c1e; }
+
+    .chat-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 16px; }
+    .msg { padding: 8px 12px; border-radius: 16px; max-width: 70%; word-wrap: break-word; font-size: 15px; }
+    .msg.mine { background: #1c1c1e; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .msg.other { background: white; color: #1c1c1e; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .msg-autor { font-size: 12px; font-weight: 600; color: #666; margin-bottom: 2px; }
+    .msg-vreme { font-size: 11px; opacity: 0.6; text-align: right; margin-top: 2px; }
+
+    .chat-form { display: flex; gap: 8px; padding: 12px 16px; background: white; border-top: 1px solid #ececef; }
+    .chat-form input { flex: 1; min-width: 0; padding: 12px 16px; border-radius: 20px; border: 1px solid #dbdbdb; color: #1c1c1e; font: inherit; outline: none; }
+    .chat-form button { padding: 0 18px; border-radius: 20px; border: none; background: #1c1c1e; color: white; font: inherit; font-weight: 600; cursor: pointer; }
+
+    /* ---------- Prozor za novi razgovor ---------- */
+    .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+    .modal-kartica { background: white; color: #1c1c1e; border-radius: 20px; padding: 20px; width: 100%; max-width: 420px; max-height: 85vh; display: flex; flex-direction: column; gap: 12px; }
+    .modal-kartica h2 { font-size: 20px; color: #1c1c1e; }
+    .tabovi { display: flex; gap: 8px; }
+    .tabovi button { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid #ddd; background: white; color: #1c1c1e; font: inherit; cursor: pointer; }
+    .tabovi button.aktivan { background: #1c1c1e; color: white; border-color: #1c1c1e; }
+    .modal-kartica input[type=text], .modal-kartica input[type=search] { padding: 10px 14px; border-radius: 12px; border: 1px solid #ddd; color: #1c1c1e; font: inherit; }
+    .ljudi-lista { overflow-y: auto; flex: 1; min-height: 120px; }
+    .osoba { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; cursor: pointer; width: 100%; border: none; background: none; color: #1c1c1e; font: inherit; text-align: left; }
+    .osoba:hover { background: #f5f5f7; }
+    .osoba input { width: 18px; height: 18px; }
+    .modal-dugmad { display: flex; gap: 8px; }
+    .modal-dugmad .btn { margin: 0; }
+
+    /* ---------- Telefon: jedna kolona, kao WhatsApp na mobilnom ---------- */
+    @media (max-width: 768px) {
+      .inbox-page main { padding: 0; }
+      .inbox { height: calc(100dvh - 72px); border-radius: 0; box-shadow: none; }
+      .inbox-lista { width: 100%; border-right: none; }
+      .inbox-chat { display: none; }
+      .inbox.chat-otvoren .inbox-lista { display: none; }
+      .inbox.chat-otvoren .inbox-chat { display: flex; }
+      .back-btn { display: block; }
+      .msg { max-width: 85%; }
+    }
+  </style>
 </head>
-<body>
+<body class="inbox-page">
   <main>
-    <h1>Inbox</h1>
-    <div class="card">Još nema poruka.</div>
+    <div class="guest" hidden>
+      <h1>Inbox</h1>
+      <div class="card">Uloguj se da vidiš svoje razgovore.</div>
+      <a class="btn" href="login.html">Login</a>
+    </div>
+
+    <div class="user inbox" id="inbox" hidden>
+      <!-- LEVO: svi razgovori -->
+      <aside class="inbox-lista">
+        <div class="lista-header">
+          <h1>Inbox</h1>
+          <button class="novi-btn" id="novi-chat-btn" type="button">+ Novi</button>
+        </div>
+        <input class="inbox-pretraga" id="pretraga" type="search" placeholder="Pretraži razgovore">
+        <div id="razgovori-lista"><div class="lista-poruka">Učitavanje...</div></div>
+      </aside>
+
+      <!-- DESNO: otvoren razgovor -->
+      <section class="inbox-chat">
+        <div class="prazno" id="prazan-chat">Izaberi razgovor sa leve strane</div>
+
+        <!-- Obaveštenja (match-evi i ostalo) -->
+        <div id="obavestenja-view" hidden>
+          <header class="chat-header">
+            <button class="back-btn" type="button" aria-label="Nazad">←</button>
+            <div class="avatar obav-ikona"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+            <div>
+              <strong>Obaveštenja</strong>
+              <div class="chat-podnaslov">Match-evi i novosti</div>
+            </div>
+          </header>
+          <div class="obav-lista" id="obavestenja-lista"></div>
+        </div>
+
+        <div id="aktivni-chat" hidden>
+          <header class="chat-header">
+            <button class="back-btn" type="button" aria-label="Nazad">←</button>
+            <div class="avatar" id="chat-avatar"></div>
+            <div>
+              <strong id="chat-naslov"></strong>
+              <div class="chat-podnaslov" id="chat-podnaslov"></div>
+            </div>
+          </header>
+          <div class="chat-box" id="poruke-lista"></div>
+          <form class="chat-form" id="poruka-forma">
+            <input type="text" id="poruka-input" placeholder="Napiši poruku..." required autocomplete="off">
+            <button type="submit">Pošalji</button>
+          </form>
+        </div>
+      </section>
+    </div>
   </main>
+
+  <!-- Prozor za novi razgovor -->
+  <div class="modal" id="novi-modal" hidden>
+    <div class="modal-kartica">
+      <h2 id="modal-naslov">Novi razgovor</h2>
+      <div class="tabovi" id="modal-tabovi" hidden>
+        <button type="button" data-tip="1na1">1 na 1</button>
+        <button type="button" data-tip="grupa">Grupa</button>
+      </div>
+      <input type="text" id="grupa-naziv" placeholder="Naziv grupe" hidden>
+      <input type="search" id="ljudi-pretraga" placeholder="Pretraži po imenu">
+      <div class="ljudi-lista" id="ljudi-lista"></div>
+      <p class="form-msg" role="alert"></p>
+      <div class="modal-dugmad">
+        <button class="btn btn-secondary" type="button" id="modal-otkazi">Otkaži</button>
+        <button class="btn" type="button" id="napravi-grupu" hidden>Napravi grupu</button>
+      </div>
+    </div>
+  </div>
 
   <nav class="bottom-nav">
     <a href="index.html" aria-label="Home">
@@ -26,5 +214,8 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
     </a>
   </nav>
+
+  <script src="auth.js"></script>
+  <script src="inbox.js"></script>
 </body>
 </html>
