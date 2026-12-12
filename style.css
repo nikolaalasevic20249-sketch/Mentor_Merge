@@ -74,3 +74,35 @@ h1 { margin-bottom: 16px; }
   cursor: pointer;
 }
 .btn { width: 100%; margin-bottom: 12px; }
+/* Forme: poruke, uloga, kod */
+.field-label { margin-bottom: 8px; font-weight: 600; }
+.form-msg { min-height: 1.2em; margin-bottom: 12px; font-size: 14px; color: #c0392b; }
+.form-msg:empty { min-height: 0; margin: 0; }
+.form-msg.ok { color: #2e7d32; }
+
+.role-picker { display: flex; gap: 8px; margin-bottom: 12px; }
+.role-picker label { flex: 1; position: relative; }
+.role-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.role-picker span {
+  display: block;
+  padding: 16px;
+  text-align: center;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.role-picker input:checked + span { background: #1c1c1e; color: white; border-color: #1c1c1e; }
+.role-picker input:focus-visible + span { outline: 2px solid #007aff; outline-offset: 2px; }
+
+.code-input { text-align: center; font-size: 28px; letter-spacing: 12px; }
+
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-secondary { background: #e5e5ea; color: #1c1c1e; }
+
+/* Podaci naloga */
+.info-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eee; }
+.info-row:last-child { border-bottom: none; }
+.info-label { color: #666; }
+.info-value { text-align: right; word-break: break-all; }
