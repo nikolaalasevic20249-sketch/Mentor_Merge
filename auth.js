@@ -4,7 +4,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_1otsX05OMomWvhtSp8vjIw_-dOHDoDP";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const ULOGE = { student: "Student", mentor: "Mentor" };
-const PAUZA_ZA_NOVI_KOD = 60; // sekundi (Supabase dozvoljava novi kod na ~60 s)
+const PAUZA_ZA_NOVI_KOD = 60;
 
 // ---------- Pomoćne funkcije ----------
 function prikaziPoruku(form, tekst, ok = false) {
@@ -19,7 +19,22 @@ function zakljucaj(form, da) {
   if (b) b.disabled = da;
 }
 
-// Pamti email dok korisnik ne unese kod sa maila
+// Upisuje ili ažurira korisnika u javnoj tabeli "korisnik"
+async function sacuvajKorisnikaUBazi(user, fallbackIme = null, fallbackUloga = null) {
+  if (!user) return;
+  const m = user.user_metadata || {};
+  const ulogaFormatirana = (fallbackUloga || m.uloga || "student").toUpperCase();
+
+  const { error } = await db.from("korisnik").upsert([{
+    korisnik_id: user.id,
+    email: user.email,
+    ime_i_prezime: fallbackIme || m.ime || user.email.split("@")[0],
+    uloga: ulogaFormatirana
+  }], { onConflict: "korisnik_id" });
+
+  if (error) console.error("Greška pri upisu u tabelu korisnik:", error.message);
+}
+
 function idiNaPotvrdu(email, tip) {
   sessionStorage.setItem("potvrda", JSON.stringify({ email, tip }));
   location.href = "verify.html";
@@ -35,19 +50,17 @@ async function trenutniKorisnik() {
 }
 
 async function posaljiKodNaMail(email) {
-  // Šalje jednokratni 6-cifreni kod (šablon "Magic Link" mora da sadrži {{ .Token }})
   return db.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
 }
 
-// ---------- LOGIN: samo email + lozinka ----------
+// ---------- LOGIN ----------
 async function login(form) {
   const email = form.email.value.trim();
   const password = form.password.value;
 
-  const { error } = await db.auth.signInWithPassword({ email, password });
+  const { data, error } = await db.auth.signInWithPassword({ email, password });
 
   if (error) {
-    // Registracija je započeta, ali kod sa maila nikad nije unet -> završi sign up
     if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message)) {
       await db.auth.resend({ type: "signup", email });
       return idiNaPotvrdu(email, "signup");
@@ -58,11 +71,14 @@ async function login(form) {
     return prikaziPoruku(form, "Greška: " + error.message);
   }
 
+  if (data.user) {
+    await sacuvajKorisnikaUBazi(data.user);
+  }
+
   location.href = "account.html";
 }
 
-// ---------- Provera da li email može da postoji ----------
-// 1) format adrese, 2) da li domen (npr. gmail.com) stvarno prima poštu (MX zapis u DNS-u)
+// ---------- Provera domena ----------
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 async function domenPrimaPostu(email) {
@@ -70,14 +86,14 @@ async function domenPrimaPostu(email) {
   try {
     const odg = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domen)}&type=MX`);
     const dns = await odg.json();
-    if (dns.Status !== 0) return false;                       // domen ne postoji
-    return (dns.Answer || []).some(r => r.type === 15);       // ima MX zapis
+    if (dns.Status !== 0) return false;
+    return (dns.Answer || []).some(r => r.type === 15);
   } catch {
-    return true; // ako DNS provera ne uspe (nema mreže i sl.), ne blokiramo korisnika
+    return true;
   }
 }
 
-// ---------- SIGN UP: nalog + uloga -> kod na mail ----------
+// ---------- SIGN UP ----------
 async function signUp(form) {
   const ime = form.ime.value.trim();
   const email = form.email.value.trim();
@@ -94,25 +110,27 @@ async function signUp(form) {
   const { data, error } = await db.auth.signUp({
     email,
     password,
-    options: { data: { ime, uloga } } // čuva se u user_metadata
+    options: { data: { ime, uloga } }
   });
 
   if (error) return prikaziPoruku(form, "Greška: " + error.message);
 
-  // Supabase za već postojeći email vraća korisnika bez "identities"
   if (data.user && data.user.identities && data.user.identities.length === 0) {
     return prikaziPoruku(form, "Nalog sa ovim emailom već postoji. Uloguj se.");
   }
 
-  // Ako je u Supabase-u isključen "Confirm email", sesija stiže odmah –
-  // tada je gasimo i ipak šaljemo kod, da bi potvrda uvek postojala.
-  if (data.session) {
-    await db.auth.signOut();
-    const { error: otpGreska } = await posaljiKodNaMail(email);
-    if (otpGreska) return prikaziPoruku(form, "Slanje koda nije uspelo: " + otpGreska.message);
-    return idiNaPotvrdu(email, "email");
+  // Odmah upisujemo u tabelu "korisnik" čim nalog nastane
+  if (data.user) {
+    await sacuvajKorisnikaUBazi(data.user, ime, uloga);
   }
 
+  // Ako je u Supabase-u isključen "Confirm email", sesija je odmah aktivna -> idi direktno na profil
+  if (data.session) {
+    location.href = "account.html";
+    return;
+  }
+
+  // Ako je uključen "Confirm email" -> idi na unos koda
   idiNaPotvrdu(email, "signup");
 }
 
@@ -122,9 +140,13 @@ async function potvrdiKod(form) {
   if (!p) return (location.href = "login.html");
 
   const token = form.kod.value.trim();
-  const { error } = await db.auth.verifyOtp({ email: p.email, token, type: p.tip });
+  const { data, error } = await db.auth.verifyOtp({ email: p.email, token, type: p.tip });
 
   if (error) return prikaziPoruku(form, "Kod nije ispravan ili je istekao.");
+
+  if (data && data.user) {
+    await sacuvajKorisnikaUBazi(data.user);
+  }
 
   sessionStorage.removeItem("potvrda");
   location.href = "account.html";
@@ -144,7 +166,6 @@ function pokreniStranicuPotvrde() {
 
   document.getElementById("potvrda-email").textContent = p.email;
 
-  // Dozvoli samo cifre u polju za kod
   form.kod.addEventListener("input", () => {
     form.kod.value = form.kod.value.replace(/\D/g, "").slice(0, 6);
   });
@@ -192,8 +213,11 @@ async function prikaziNalog() {
   const el = document.getElementById("nalog-info");
   if (!el) return;
 
-  const { data: { user } } = await db.auth.getUser(); // sveži podaci sa servera
+  const { data: { user } } = await db.auth.getUser();
   if (!user) return;
+
+  // Osigurava upis u bazu i kad korisnik samo otvori account.html
+  await sacuvajKorisnikaUBazi(user);
 
   const m = user.user_metadata || {};
   const datum = d => (d ? new Date(d).toLocaleString("sr-RS") : "—");
