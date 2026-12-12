@@ -12,6 +12,7 @@ let obavestenja = [];   // moja obaveštenja (najnovija prva)
 let aktivniId = null;   // šta je otvoreno desno: id razgovora, OBAVESTENJA ili OPSTI
 let opstaPoslednja = null;  // poslednja poruka u opštem razgovoru (za pregled u listi)
 const imena = new Map();    // id korisnika -> { ime, uloga } (autori u opštem razgovoru)
+const naCekanjuUTimu = new Set(); // "timId:studentId" za zahteve za ulazak u tim koji čekaju odgovor (matchovanje.sql)
 
 const $ = id => document.getElementById(id);
 
@@ -166,8 +167,9 @@ async function ucitajObavestenja() {
   const { data, error } = await db
     .from("obavestenje")
     .select(`
-      obavestenje_id, tip, tekst, procitano, datum_kreiranja, razgovor_id,
-      osoba:profil!obavestenje_osoba_fk ( id, ime, uloga )
+      obavestenje_id, tip, tekst, procitano, datum_kreiranja, razgovor_id, zahtev_id, tim_id,
+      osoba:profil!obavestenje_osoba_fk ( id, ime, uloga ),
+      zahtev:match_zahtev!obavestenje_zahtev_fk ( zahtev_id, status, razgovor_id )
     `)
     .eq("korisnik_id", ja.id)
     .order("datum_kreiranja", { ascending: false })
@@ -178,6 +180,18 @@ async function ucitajObavestenja() {
     obavestenja = [];
   } else {
     obavestenja = data || [];
+  }
+
+  // Koji zahtevi za ulazak u moje timove još čekaju (za dugmad Odobri/Odbij)
+  naCekanjuUTimu.clear();
+  const timIds = [...new Set(obavestenja.filter(o => o.tip === "tim" && o.tim_id).map(o => o.tim_id))];
+  if (timIds.length) {
+    const { data: cekaju } = await db
+      .from("tim_clan")
+      .select("tim_id, korisnik_id")
+      .eq("status", "ceka")
+      .in("tim_id", timIds);
+    (cekaju || []).forEach(c => naCekanjuUTimu.add(c.tim_id + ":" + c.korisnik_id));
   }
 
   prikaziListu();
@@ -382,8 +396,13 @@ function prikaziObavestenja() {
     tekst.append(napravi("div", "", o.tekst), napravi("div", "obav-vreme", vreme(o.datum_kreiranja)));
     kartica.append(ikona, tekst);
 
-    // Dugme: match -> razgovor sa tom osobom, grupa -> otvori grupu
-    if (o.tip === "match" && o.osoba) {
+    // Dugmad: match zahtev -> Prihvati/Odbij, ulazak u tim -> Odobri/Odbij,
+    // match -> razgovor sa tom osobom, grupa -> otvori grupu
+    if (o.tip === "match_zahtev" && o.zahtev) {
+      kartica.append(dugmadZaMatch(o));
+    } else if (o.tip === "tim" && o.osoba && naCekanjuUTimu.has(o.tim_id + ":" + o.osoba.id)) {
+      kartica.append(dugmadZaTim(o));
+    } else if (o.tip === "match" && o.osoba) {
       const postojeci = postojeciRazgovorSa(o.osoba.id);
       const dugme = napravi("button", "obav-btn", postojeci ? "Otvori razgovor" : "Započni razgovor");
       dugme.type = "button";
@@ -394,7 +413,7 @@ function prikaziObavestenja() {
         if (greska) { alert(greska); dugme.disabled = false; }
       };
       kartica.append(dugme);
-    } else if (o.tip === "grupa" && o.razgovor_id && razgovori.some(r => r.id === o.razgovor_id)) {
+    } else if ((o.tip === "grupa" || o.tip === "tim") && o.razgovor_id && razgovori.some(r => r.id === o.razgovor_id)) {
       const dugme = napravi("button", "obav-btn", "Otvori grupu");
       dugme.type = "button";
       dugme.onclick = () => otvoriRazgovor(o.razgovor_id);
@@ -403,6 +422,73 @@ function prikaziObavestenja() {
 
     return kartica;
   }));
+}
+
+function dugme(tekst, sekundarno = false) {
+  const b = napravi("button", "obav-btn" + (sekundarno ? " sekundarno" : ""), tekst);
+  b.type = "button";
+  return b;
+}
+
+// Mentoru je stigao match: Prihvati otvara razgovor, Odbij ga odbija
+function dugmadZaMatch(o) {
+  const z = o.zahtev;
+  const kutija = napravi("div", "obav-dugmad");
+
+  if (z.status === "prihvacen") {
+    if (z.razgovor_id && razgovori.some(r => r.id === z.razgovor_id)) {
+      const otvori = dugme("Otvori razgovor");
+      otvori.onclick = () => otvoriRazgovor(z.razgovor_id);
+      kutija.append(otvori);
+    } else {
+      kutija.append(napravi("span", "obav-status", "Prihvaćeno"));
+    }
+    return kutija;
+  }
+  if (z.status === "odbijen") {
+    kutija.append(napravi("span", "obav-status", "Odbijeno"));
+    return kutija;
+  }
+
+  const prihvati = dugme("Prihvati");
+  const odbij = dugme("Odbij", true);
+  const odgovori = async da => {
+    prihvati.disabled = odbij.disabled = true;
+    const { data: rid, error } = await db.rpc("odgovori_na_match", { p_zahtev: z.zahtev_id, p_prihvati: da });
+    if (error) {
+      alert(error.message);
+      prihvati.disabled = odbij.disabled = false;
+      return ucitajObavestenja();
+    }
+    z.status = da ? "prihvacen" : "odbijen";
+    z.razgovor_id = rid ?? null;
+    if (da && rid) {
+      await ucitajRazgovore();
+      return otvoriRazgovor(Number(rid));
+    }
+    prikaziObavestenja();
+  };
+  prihvati.onclick = () => odgovori(true);
+  odbij.onclick = () => odgovori(false);
+  kutija.append(prihvati, odbij);
+  return kutija;
+}
+
+// Adminu tima je stigao zahtev za ulazak: Odobri / Odbij
+function dugmadZaTim(o) {
+  const kutija = napravi("div", "obav-dugmad");
+  const odobri = dugme("Odobri");
+  const odbij = dugme("Odbij", true);
+  const odgovori = async fn => {
+    odobri.disabled = odbij.disabled = true;
+    const { error } = await db.rpc(fn, { p_tim: o.tim_id, p_student: o.osoba.id });
+    if (error) alert(error.message);
+    await ucitajObavestenja();
+  };
+  odobri.onclick = () => odgovori("odobri_clana");
+  odbij.onclick = () => odgovori("ukloni_clana");
+  kutija.append(odobri, odbij);
+  return kutija;
 }
 
 // ---------- DESNO: otvoren razgovor ----------

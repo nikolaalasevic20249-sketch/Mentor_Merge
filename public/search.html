@@ -70,6 +70,35 @@
       background: var(--accent-soft);
       color: var(--accent);
     }
+    .match-kao {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+    }
+    .match-kao select {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-card);
+      background: var(--bg-dominant);
+      color: var(--text-primary);
+      font: inherit;
+    }
+    .result-match-btn {
+      flex-shrink: 0;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--accent);
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .result-match-btn:hover:not(:disabled) { background: var(--accent-soft); }
+    .result-match-btn:disabled { opacity: 0.6; cursor: default; }
     .result-chat-btn {
       width: 40px;
       height: 40px;
@@ -108,6 +137,10 @@
     <div class="user" hidden>
       <input id="search-input" class="search-input" type="search"
              placeholder="Pretraži korisnike po imenu" autocomplete="off">
+      <label id="match-kao-wrap" class="match-kao" hidden>
+        Match šaljem kao:
+        <select id="match-kao"><option value="">Ja (student)</option></select>
+      </label>
       <p id="search-status" class="search-status">Upiši bar 2 slova imena.</p>
       <ul id="search-results" class="search-results"></ul>
     </div>
@@ -140,6 +173,67 @@
 
       let tajmer = null;
       let poslednjiUpit = 0;
+      let poslednjiRezultati = [];
+
+      // ---------- Match (supabase/matchovanje.sql) ----------
+      const kaoSelect = document.getElementById("match-kao");
+      let jaSamStudent = false;
+      const matchStanje = new Map(); // "mentorId:timId|ja" -> "ceka" | "prihvacen" | "odbijen"
+
+      const kljucMatcha = (mentorId, timId) => mentorId + ":" + (timId || "ja");
+
+      async function ucitajMatchStanje() {
+        const ja = await trenutniKorisnik();
+        if (!ja) return;
+        const { data: profil } = await db.from("profil").select("uloga").eq("id", ja.id).maybeSingle();
+        jaSamStudent = profil?.uloga === "student";
+        if (!jaSamStudent) return;
+
+        const [zahtevi, parovi, timovi] = await Promise.all([
+          db.from("match_zahtev").select("mentor_id, tim_id, status"),
+          db.from("match_par").select("mentor_id").eq("student_id", ja.id),
+          db.from("tim").select("tim_id, naziv").eq("admin_id", ja.id).is("mentor_id", null)
+        ]);
+        (zahtevi.data || []).forEach(z => matchStanje.set(kljucMatcha(z.mentor_id, z.tim_id), z.status));
+        (parovi.data || []).forEach(p => matchStanje.set(kljucMatcha(p.mentor_id, null), "prihvacen"));
+
+        (timovi.data || []).forEach(t => {
+          const opcija = document.createElement("option");
+          opcija.value = t.tim_id;
+          opcija.textContent = `Tim „${t.naziv}“`;
+          kaoSelect.appendChild(opcija);
+        });
+        document.getElementById("match-kao-wrap").hidden = !(timovi.data || []).length;
+        prikaziRezultate(poslednjiRezultati);
+      }
+
+      kaoSelect.addEventListener("change", () => prikaziRezultate(poslednjiRezultati));
+
+      function dugmeZaMatch(k) {
+        const timId = kaoSelect.value || null;
+        const kljuc = kljucMatcha(k.korisnik_id, timId);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "result-match-btn";
+
+        const stanje = matchStanje.get(kljuc);
+        const natpisi = { ceka: "Poslato", prihvacen: "Matchovani", odbijen: "Odbijeno" };
+        b.textContent = natpisi[stanje] || "Match";
+        b.disabled = !!stanje;
+
+        b.onclick = async () => {
+          b.disabled = true;
+          const { error } = await db.rpc("posalji_match", { p_mentor: k.korisnik_id, p_tim: timId });
+          if (error) {
+            alert(error.message);
+            b.disabled = false;
+            return;
+          }
+          matchStanje.set(kljuc, "ceka");
+          b.textContent = natpisi.ceka;
+        };
+        return b;
+      }
 
       function inicijali(ime) {
         return (ime || "?").split(/\s+/).filter(Boolean).slice(0, 2)
@@ -157,6 +251,7 @@
       }
 
       function prikaziRezultate(korisnici) {
+        poslednjiRezultati = korisnici;
         lista.innerHTML = "";
         korisnici.forEach(k => {
           const li = document.createElement("li");
@@ -189,6 +284,10 @@
             const kljuc = k.uloga.toLowerCase();
             uloga.textContent = ULOGE[kljuc] || k.uloga;
             li.appendChild(uloga);
+          }
+
+          if (jaSamStudent && (k.uloga || "").toLowerCase() === "mentor") {
+            li.appendChild(dugmeZaMatch(k));
           }
 
           const poruka = document.createElement("a");
@@ -240,6 +339,8 @@
         }
         tajmer = setTimeout(() => pretrazi(tekst), 300);
       });
+
+      ucitajMatchStanje();
     })();
   </script>
 </body>
