@@ -11,24 +11,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <!-- Dekorativni pozadinski balončići svetlosti -->
   <div class="bg-orb orb-blue" aria-hidden="true"></div>
   <div class="bg-orb orb-pink" aria-hidden="true"></div>
-  <div class="bg-orb orb-soft" aria-hidden="true"></div>
 
   <main class="home-main">
-    <!-- PRIKAZ KADA KORISNIK NIJE ULOGOVAN -->
+    <!-- GUEST PRIKAZ -->
     <section class="guest-welcome bubble-card" hidden>
       <div class="bubble-badge">Dobrodošli</div>
       <h1>Pronađi mentora ili sklopi svoj tim</h1>
       <p class="subtitle">Poveži se sa mentorima i studentima na nekoliko klikova, brzo i jednostavno.</p>
       <div class="welcome-actions">
-        <a class="btn btn-bubble-primary" href="signup.html">Napravi nalog</a>
+        <a class="btn" href="signup.html">Napravi nalog</a>
         <a class="btn btn-bubble-soft" href="login.html">Uloguj se</a>
       </div>
     </section>
 
-    <!-- GLAVNI BENTO HOME (za ulogovane korisnike) -->
+    <!-- GLAVNI BENTO HOME -->
     <section class="user-home" hidden>
       <header class="home-header">
         <div>
@@ -37,52 +35,61 @@
         </div>
         <a href="inbox.html" class="notif-bubble" aria-label="Obaveštenja i poruke">
           <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          <span class="notif-dot"></span>
+          <span class="notif-dot" id="home-notif-dot" hidden></span>
         </a>
       </header>
 
       <div class="bento-grid">
-        <!-- 1. GORNJI LEVI BALONČIĆ: Željene lekcije (max 3 za studenta) -->
+        <!-- 1. LEVO: Željene lekcije (kreće 0 / 3) -->
         <article class="bubble-card lessons-bubble">
           <div class="bubble-card-header">
             <h2 id="lessons-title">Željene lekcije</h2>
-            <span class="mini-hint" id="lessons-counter">1 / 3</span>
+            <span class="mini-hint" id="lessons-counter">0 / 3</span>
           </div>
 
           <div class="lessons-circles" id="lessons-slots">
-            <!-- Slot 1 (popunjen primer) -->
-            <button type="button" class="lesson-circle filled" data-slot="0" title="Klikni da izmeniš lekciju">
-              <span class="lesson-icon">
-                <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
-              </span>
-              <span class="lesson-name">Matematika 1</span>
+            <button type="button" class="lesson-circle empty" data-slot="0" aria-label="Dodaj lekciju">
+              <span class="plus-sign">+</span>
             </button>
-
-            <!-- Slot 2 (prazan +) -->
             <button type="button" class="lesson-circle empty" data-slot="1" aria-label="Dodaj lekciju">
               <span class="plus-sign">+</span>
             </button>
-
-            <!-- Slot 3 (prazan +) -->
             <button type="button" class="lesson-circle empty" data-slot="2" aria-label="Dodaj lekciju">
               <span class="plus-sign">+</span>
             </button>
           </div>
         </article>
 
-        <!-- 2. GORNJI DESNI BALONČIĆ: Kratak pregled profila -->
-        <a href="account.html" class="bubble-card profile-bubble">
-          <div class="avatar-circle" id="home-avatar">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-          </div>
-          <div class="profile-lines">
-            <strong id="home-user-name">Korisnik</strong>
-            <span class="bio-line line-1"></span>
-            <span class="bio-line line-2"></span>
-          </div>
-        </a>
+        <!-- 2. DESNO PODELJENO: Profil + Moj tim -->
+        <div class="right-split-stack">
+          <a href="account.html#profil" class="bubble-card mini-split-card">
+            <div class="split-avatar">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+            </div>
+            <div class="split-info">
+              <strong id="home-user-name">Moj profil</strong>
+              <p id="home-user-desc">Pregledaj i uredi svoj lični nalog i biografiju.</p>
+            </div>
+            <span class="mini-chevron">›</span>
+          </a>
 
-        <!-- 3. DONJI BALONČIĆ: Napravi svoj tim (za studenta) / Pronađi studente (za mentora) -->
+          <a href="account.html#tim" class="bubble-card mini-split-card" id="home-team-mini">
+            <div class="split-avatar">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="8.5" r="2.5"/>
+                <circle cx="7.5" cy="14" r="2"/>
+                <circle cx="16.5" cy="14" r="2"/>
+              </svg>
+            </div>
+            <div class="split-info">
+              <strong id="home-team-mini-title">Moj tim</strong>
+              <p id="home-team-mini-desc">Nisi još u timu — podesi timski profil.</p>
+            </div>
+            <span class="mini-chevron">›</span>
+          </a>
+        </div>
+
+        <!-- 3. DONJA KARTICA: Napravi svoj tim -->
         <button type="button" class="bubble-card team-bubble" id="team-action-card">
           <div class="team-emblem">
             <svg viewBox="0 0 24 24">
@@ -94,7 +101,7 @@
           </div>
           <div class="team-text">
             <h2 id="team-card-title">Napravi svoj tim</h2>
-            <p id="team-card-desc">Okupi ekipu studenata, izaberi lekciju i pronađite mentora zajedno.</p>
+            <p id="team-card-desc">Okupi ekipu studenata, izaberi 1 lekciju i pronađite mentora zajedno.</p>
           </div>
           <span class="bubble-arrow">›</span>
         </button>
@@ -102,7 +109,7 @@
     </section>
   </main>
 
-  <!-- POPUP BALONČIĆ ZA DODAVANJE/IZMENU LEKCIJE -->
+  <!-- MODAL: Lekcija -->
   <div class="modal-backdrop" id="lesson-modal" hidden>
     <div class="bubble-card modal-bubble">
       <h3>Izaberi privremenu lekciju</h3>
@@ -116,12 +123,12 @@
       </div>
       <div class="modal-buttons">
         <button type="button" class="btn btn-bubble-soft" id="remove-lesson-btn">Ukloni</button>
-        <button type="button" class="btn btn-bubble-primary" id="save-lesson-btn">Sačuvaj</button>
+        <button type="button" class="btn" id="save-lesson-btn">Sačuvaj</button>
       </div>
     </div>
   </div>
 
-  <!-- POPUP BALONČIĆ ZA KREIRANJE TIMA -->
+  <!-- MODAL: Kreiranje tima -->
   <div class="modal-backdrop" id="team-modal" hidden>
     <div class="bubble-card modal-bubble">
       <h3>Napravi svoj tim</h3>
@@ -140,12 +147,12 @@
       </div>
       <div class="modal-buttons">
         <button type="button" class="btn btn-bubble-soft" id="close-team-modal">Otkaži</button>
-        <button type="button" class="btn btn-bubble-primary" id="create-team-btn">Kreiraj tim</button>
+        <button type="button" class="btn" id="create-team-btn">Kreiraj tim</button>
       </div>
     </div>
   </div>
 
-  <!-- DONJA NAVIGACIJA (PLUTAJUĆI BALONČIĆ) -->
+  <!-- NJIHOVA DONJA NAVIGACIJA -->
   <nav class="bottom-nav">
     <a href="index.html" aria-label="Home" aria-current="page">
       <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
@@ -162,112 +169,6 @@
   </nav>
 
   <script src="auth.js"></script>
-  <script>
-    // Površna interaktivnost za Home dok ne povežemo bazu
-    const lekcije = ["Matematika 1", null, null];
-    let aktivniSlot = 0;
-
-    function osveziLekcije() {
-      const slotovi = document.querySelectorAll("#lessons-slots .lesson-circle");
-      let popunjeno = 0;
-
-      slotovi.forEach((btn, idx) => {
-        const naziv = lekcije[idx];
-        if (naziv) {
-          popunjeno++;
-          btn.className = "lesson-circle filled";
-          btn.innerHTML = `
-            <span class="lesson-icon">
-              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
-            </span>
-            <span class="lesson-name">${naziv}</span>
-          `;
-        } else {
-          btn.className = "lesson-circle empty";
-          btn.innerHTML = `<span class="plus-sign">+</span>`;
-        }
-      });
-
-      document.getElementById("lessons-counter").textContent = `${popunjeno} / 3`;
-    }
-
-    document.querySelectorAll("#lessons-slots .lesson-circle").forEach(btn => {
-      btn.addEventListener("click", () => {
-        aktivniSlot = Number(btn.dataset.slot);
-        document.getElementById("lesson-input").value = lekcije[aktivniSlot] || "";
-        document.getElementById("lesson-modal").hidden = false;
-      });
-    });
-
-    document.querySelectorAll(".tag-pill").forEach(tag => {
-      tag.addEventListener("click", () => {
-        document.getElementById("lesson-input").value = tag.dataset.tag;
-      });
-    });
-
-    document.getElementById("save-lesson-btn").addEventListener("click", () => {
-      const val = document.getElementById("lesson-input").value.trim();
-      lekcije[aktivniSlot] = val || null;
-      osveziLekcije();
-      document.getElementById("lesson-modal").hidden = true;
-    });
-
-    document.getElementById("remove-lesson-btn").addEventListener("click", () => {
-      lekcije[aktivniSlot] = null;
-      osveziLekcije();
-      document.getElementById("lesson-modal").hidden = true;
-    });
-
-    // Modal za tim
-    const teamModal = document.getElementById("team-modal");
-    document.getElementById("team-action-card").addEventListener("click", () => {
-      teamModal.hidden = false;
-    });
-    document.getElementById("close-team-modal").addEventListener("click", () => {
-      teamModal.hidden = true;
-    });
-    document.getElementById("create-team-btn").addEventListener("click", () => {
-      const imeTima = document.getElementById("team-name-input").value.trim();
-      const predmet = document.getElementById("team-lesson-input").value.trim();
-      const vis = document.querySelector('input[name="team-vis"]:checked').value;
-      if (!imeTima) return;
-
-      document.getElementById("team-card-title").textContent = imeTima;
-      document.getElementById("team-card-desc").textContent =
-        `${vis === "private" ? "Private tim (kod: #BBL-42)" : "Public tim"} • Traži: ${predmet || "Nije izabrano"}`;
-      teamModal.hidden = true;
-    });
-
-    // Zatvaranje modala klikom van balončića
-    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
-      backdrop.addEventListener("click", (e) => {
-        if (e.target === backdrop) backdrop.hidden = true;
-      });
-    });
-
-    // Učitavanje osnovnih podataka ulogovanog korisnika na Home
-    (async () => {
-      const user = await trenutniKorisnik();
-      document.querySelector(".guest-welcome").hidden = !!user;
-      document.querySelector(".user-home").hidden = !user;
-
-      if (user) {
-        const m = user.user_metadata || {};
-        const ime = m.ime || user.email.split("@")[0];
-        const jeMentor = (m.uloga || "").toLowerCase() === "mentor";
-
-        document.getElementById("welcome-title").textContent = `Zdravo, ${ime.split(" ")[0]}!`;
-        document.getElementById("home-user-name").textContent = ime;
-        document.getElementById("role-pill").textContent = jeMentor ? "Mentor" : "Student";
-
-        if (jeMentor) {
-          document.getElementById("lessons-title").textContent = "Predmeti koje predajem";
-          document.getElementById("team-card-title").textContent = "Pronađi studente i timove";
-          document.getElementById("team-card-desc").textContent = "Pretraži studente kojima treba pomoć iz tvojih predmeta.";
-          document.getElementById("team-action-card").onclick = () => location.href = "search.html";
-        }
-      }
-    })();
-  </script>
+  <script src="home.js"></script>
 </body>
 </html>

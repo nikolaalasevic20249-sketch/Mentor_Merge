@@ -31,7 +31,6 @@ body {
   position: relative;
 }
 
-/* Diskretni ambijentalni sjaj u pozadini */
 .bg-orb {
   position: fixed;
   border-radius: 50%;
@@ -85,6 +84,14 @@ h2 {
   color: var(--text-primary);
 }
 
+a {
+  color: var(--accent);
+}
+
+p {
+  margin-bottom: 10px;
+}
+
 /* 2. SEKUNDARNA BOJA (~23%): Glavne Bento kartice */
 .bubble-card, .card {
   position: relative;
@@ -100,7 +107,7 @@ h2 {
   transition: transform 0.25s var(--spring), background 0.2s ease, border-color 0.2s ease;
 }
 
-/* Header na Home stranici */
+/* Header na Home / Account stranicama */
 .home-header {
   display: flex;
   justify-content: space-between;
@@ -267,22 +274,81 @@ h2 {
   line-height: 1;
 }
 
-/* Kartica 2: Profil */
-.profile-bubble {
+/* Podeljena desna kartica (Profil + Tim) */
+.right-split-stack {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  color: inherit;
-  min-height: 220px;
   gap: 14px;
 }
 
-.profile-bubble:hover {
+.mini-split-card {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  text-decoration: none;
+  color: inherit;
+  margin-bottom: 0;
+}
+
+.mini-split-card:hover {
   transform: translateY(-2px);
   background: var(--bg-secondary-hover);
   border-color: rgba(0, 229, 153, 0.35);
+}
+
+.split-avatar {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-dominant);
+  border: 1.5px solid var(--accent);
+}
+
+.split-avatar svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.split-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.split-info strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.split-info p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  margin-bottom: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.mini-chevron {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
 }
 
 .avatar-circle {
@@ -306,34 +372,6 @@ h2 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-
-.profile-lines {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.profile-lines strong {
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--text-primary);
-  text-align: center;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bio-line {
-  display: block;
-  height: 7px;
-  border-radius: 6px;
-  background: rgba(156, 163, 175, 0.25);
-}
-.line-1 { width: 62%; }
-.line-2 { width: 42%; background: rgba(0, 229, 153, 0.3); }
 
 /* Kartica 3: Napravi svoj tim */
 .team-bubble {
@@ -387,6 +425,7 @@ h2 {
   font-size: 14px;
   color: var(--text-secondary);
   line-height: 1.45;
+  margin-bottom: 0;
 }
 
 .bubble-arrow {
@@ -434,7 +473,7 @@ h2 {
   gap: 12px;
 }
 
-/* 3. AKCENTNA BOJA (~14%): Glavna dugmad (#00E599) vs. Sporedna dugmad (#151B26) */
+/* 3. AKCENTNA BOJA (~14%): Glavna dugmad (#00E599) vs. Sporedna dugmad */
 .btn, .top-login {
   display: inline-flex;
   align-items: center;
@@ -462,7 +501,6 @@ h2 {
   box-shadow: 0 8px 24px rgba(0, 229, 153, 0.35);
 }
 
-/* Sporedna dugmad */
 .btn-bubble-soft, .btn-secondary {
   background: rgba(243, 244, 246, 0.08);
   color: var(--text-primary);
@@ -507,6 +545,22 @@ h2 {
   justify-content: center;
   padding: 18px;
   z-index: 50;
+}
+/* 4. MINI PROZORI / MODALI */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 7, 45, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 50;
+}
+.modal-backdrop[hidden] {
+  display: none !important;
 }
 
 .modal-bubble {
@@ -589,7 +643,205 @@ h2 {
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-/* 5. DONJA NAVIGACIJA (FLOATING & USKLAĐENA SA TEMOM) */
+/* 5. ACCOUNT STRANICA */
+.account-scroll-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.account-scroll-stack .bubble-card {
+  margin-bottom: 0;
+}
+
+.account-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-card);
+}
+
+.account-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.avatar-circle.large, #acc-avatar-img {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--accent);
+}
+
+.avatar-upload-badge {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: #0B0E59;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.account-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.identity-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(0, 229, 153, 0.12);
+  color: var(--accent);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.account-identity h2 {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.last-seen-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.paragraphs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.profile-paragraph {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  background: rgba(11, 14, 89, 0.35);
+  padding: 14px 16px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-card);
+  margin-bottom: 0;
+}
+
+.bubble-textarea {
+  resize: vertical;
+  min-height: 84px;
+  font-family: inherit;
+}
+
+.edit-paragraph-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.edit-paragraph-row .bubble-textarea {
+  margin-bottom: 0;
+}
+
+.remove-item-btn {
+  background: rgba(248, 113, 113, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gallery-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.gallery-header h3 {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.account-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.gallery-item {
+  position: relative;
+  border-radius: var(--radius-btn);
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border: 1.5px solid var(--border-card);
+  background: var(--bg-dominant);
+}
+
+.gallery-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gallery-del-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(11, 14, 89, 0.85);
+  color: #f87171;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.account-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.account-actions-row .btn {
+  margin-bottom: 0;
+}
+
+/* 6. DONJA NAVIGACIJA (FLOATING & USKLAĐENA SA TEMOM) */
 .bottom-nav {
   position: fixed;
   bottom: 18px;
@@ -651,7 +903,7 @@ h2 {
   transition: stroke 0.2s ease;
 }
 
-/* Pomoćne klase za ostale stranice */
+/* Pomoćne klase za forme i ostale stranice */
 [hidden] { display: none !important; }
 .field-label { margin-bottom: 8px; font-weight: 700; color: var(--text-primary); }
 .form-msg { min-height: 1.2em; margin-bottom: 12px; font-size: 14px; color: #f87171; }
@@ -683,17 +935,10 @@ h2 {
 .info-label { color: var(--text-secondary); }
 .info-value { text-align: right; word-break: break-all; font-weight: 700; color: var(--text-primary); }
 
-/* Responzivnost */
 @media (max-width: 640px) {
-  main {
-    width: 92vw;
-  }
-  .bento-grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-  }
-  .lesson-circle {
-    width: 82px;
-    height: 82px;
-  }
+  main { width: 92vw; }
+  .bento-grid { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .lesson-circle { width: 82px; height: 82px; }
+  .account-hero-top { flex-direction: column; text-align: center; }
+  .identity-badges { justify-content: center; }
 }
