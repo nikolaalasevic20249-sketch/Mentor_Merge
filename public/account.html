@@ -4,24 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Moj nalog</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="account.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Moj nalog</h1>
+  <div class="bg-orb orb-blue" aria-hidden="true"></div>
+  <div class="bg-orb orb-pink" aria-hidden="true"></div>
 
-    <div class="guest" hidden>
-      <div class="card">Nisi ulogovan.</div>
-      <a class="btn" href="login.html">Login</a>
-      <a class="btn" href="signup.html">Sign up</a>
-    </div>
-
-    <div class="user" hidden>
-      <div class="card" id="nalog-info">Učitavanje...</div>
-      <button class="btn" type="button" onclick="logout()">Logout</button>
-    </div>
-  </main>
+  <main id="root"></main>
 
   <nav class="bottom-nav">
     <a href="index.html" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg></a>
@@ -29,6 +24,8 @@
     <a href="inbox.html" aria-label="Inbox"><svg viewBox="0 0 24 24"><path d="M21 3L3 10l7 4 4 7z"/><path d="M10 14l11-11"/></svg></a>
     <a href="account.html" aria-label="Nalog" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a>
   </nav>
+
   <script src="auth.js"></script>
-  </body>
-  </html>
+  <script type="text/babel" src="account.jsx"></script>
+</body>
+</html>
