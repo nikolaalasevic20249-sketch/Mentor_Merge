@@ -6,91 +6,98 @@
 }
 
 :root {
-  --bg-base: #f3f8ff;
-  --text-main: #1e293b;
-  --text-muted: #64748b;
-  --bubble-blue: rgba(147, 210, 255, 0.55);
-  --bubble-pink: rgba(255, 179, 222, 0.55);
-  --bubble-white: rgba(255, 255, 255, 0.72);
-  --iridescent-border: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(168, 218, 255, 0.8), rgba(255, 182, 224, 0.85), rgba(255, 255, 255, 0.95));
+  --bg-dominant: #0B0E59;
+  --bg-secondary: #151B26;
+  --bg-secondary-hover: #1C2433;
+  --accent: #00E599;
+  --accent-hover: #00CC88;
+  --accent-soft: rgba(0, 229, 153, 0.12);
+  --text-primary: #F3F4F6;
+  --text-secondary: #9CA3AF;
+  --border-card: rgba(243, 244, 246, 0.1);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --radius-card: 22px;
+  --radius-btn: 14px;
+  --radius-sm: 10px;
 }
 
+/* 1. DOMINANTNA BOJA (~61%): Duboka pozadina stranice */
 body {
   font-family: 'Nunito', system-ui, -apple-system, sans-serif;
-  background: linear-gradient(145deg, #f8fbff 0%, #eef6ff 48%, #fdf2f8 100%);
-  color: var(--text-main);
+  background: radial-gradient(circle at 20% 15%, #11167A 0%, var(--bg-dominant) 55%, #07093D 100%);
+  color: var(--text-primary);
   min-height: 100vh;
   overflow-x: hidden;
   position: relative;
 }
 
-/* Meki pozadinski odsjaji balončića */
+/* Diskretni ambijentalni sjaj u pozadini */
 .bg-orb {
   position: fixed;
   border-radius: 50%;
-  filter: blur(55px);
+  filter: blur(110px);
   z-index: -1;
   pointer-events: none;
 }
 .orb-blue {
-  width: 280px;
-  height: 280px;
-  background: radial-gradient(circle, rgba(135, 206, 255, 0.55), transparent 70%);
-  top: -60px;
-  left: -60px;
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(0, 229, 153, 0.12), transparent 70%);
+  top: -100px;
+  left: -80px;
 }
 .orb-pink {
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(255, 175, 220, 0.5), transparent 70%);
-  bottom: 60px;
-  right: -70px;
+  width: 440px;
+  height: 440px;
+  background: radial-gradient(circle, rgba(21, 27, 38, 0.65), transparent 70%);
+  bottom: 40px;
+  right: -80px;
 }
 .orb-soft {
-  width: 220px;
-  height: 220px;
-  background: radial-gradient(circle, rgba(196, 224, 255, 0.45), transparent 70%);
-  top: 42%;
-  left: 30%;
+  display: none;
 }
 
+/* Korišćenje ~85% ekrana */
 main {
-  max-width: 540px;
+  width: min(88vw, 1280px);
+  max-width: none;
   margin: 0 auto;
-  padding: 24px 18px 115px;
+  padding: 26px 0 110px;
+}
+
+.user-home {
+  min-height: calc(100vh - 136px);
+  display: flex;
+  flex-direction: column;
 }
 
 h1 {
-  font-size: 26px;
+  font-size: clamp(26px, 2.3vw, 32px);
   font-weight: 800;
   letter-spacing: -0.02em;
+  color: var(--text-primary);
   margin-bottom: 14px;
 }
 
 h2 {
-  font-size: 17px;
+  font-size: clamp(17px, 1.35vw, 20px);
   font-weight: 800;
+  color: var(--text-primary);
 }
 
-/* ===== EFEKAT BALONČIĆA SAPUNICE (GLAVNA KARTICA) ===== */
+/* 2. SEKUNDARNA BOJA (~23%): Glavne Bento kartice */
 .bubble-card, .card {
   position: relative;
   width: 100%;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(240, 248, 255, 0.68) 50%, rgba(255, 240, 249, 0.72) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-radius: 34px;
-  padding: 22px;
-  margin-bottom: 14px;
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-card);
+  padding: 24px;
+  margin-bottom: 16px;
+  border: 1.5px solid var(--border-card);
   box-shadow:
-    0 14px 32px rgba(130, 170, 220, 0.14),
-    0 4px 12px rgba(240, 160, 210, 0.10),
-    inset 0 2px 10px rgba(255, 255, 255, 0.95),
-    inset 0 -6px 16px rgba(173, 216, 255, 0.25),
-    inset -6px 0 16px rgba(255, 182, 224, 0.22);
-  transition: transform 0.28s var(--spring), box-shadow 0.28s ease;
+    0 14px 32px rgba(4, 6, 36, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 0.25s var(--spring), background 0.2s ease, border-color 0.2s ease;
 }
 
 /* Header na Home stranici */
@@ -98,168 +105,169 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 18px;
-  padding: 0 4px;
+  margin-bottom: 20px;
 }
 
 .home-header h1 {
   margin-bottom: 0;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .greeting-pill {
   display: inline-block;
-  padding: 4px 14px;
-  border-radius: 999px;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 800;
-  color: #3b6ea5;
-  background: linear-gradient(135deg, rgba(186, 226, 255, 0.65), rgba(255, 204, 234, 0.65));
-  box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.9);
+  letter-spacing: 0.03em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(0, 229, 153, 0.3);
 }
 
 .notif-bubble {
   position: relative;
   width: 48px;
   height: 48px;
-  border-radius: 50%;
+  border-radius: var(--radius-btn);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bubble-white);
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 8px 20px rgba(140, 180, 230, 0.16),
-    inset 0 2px 6px rgba(255, 255, 255, 0.95),
-    inset 0 -3px 8px rgba(255, 182, 224, 0.3);
-  transition: transform 0.25s var(--spring);
+  background: var(--bg-secondary);
+  border: 1.5px solid var(--border-card);
+  box-shadow: 0 6px 16px rgba(4, 6, 36, 0.35);
+  transition: transform 0.25s var(--spring), border-color 0.2s ease;
 }
-.notif-bubble:hover { transform: scale(1.08); }
+.notif-bubble:hover {
+  transform: scale(1.05);
+  border-color: var(--accent);
+}
 .notif-bubble svg {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   fill: none;
-  stroke: var(--text-main);
+  stroke: var(--text-primary);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .notif-dot {
   position: absolute;
-  top: 11px;
-  right: 12px;
+  top: 10px;
+  right: 11px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #60a5fa, #f472b6);
-  border: 2px solid white;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  border: 2px solid var(--bg-secondary);
 }
 
-/* ===== BENTO GRID (PO SKICI) ===== */
+/* ===== BENTO GRID ===== */
 .bento-grid {
+  flex: 1;
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: 14px;
+  grid-template-columns: 1.5fr 1fr;
+  grid-template-rows: 1.15fr 0.85fr;
+  gap: 18px;
 }
 
 .bento-grid .bubble-card {
   margin-bottom: 0;
 }
 
-/* 1. Gornji levi balončić: Željene lekcije */
+/* Kartica 1: Željene lekcije */
 .lessons-bubble {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 172px;
+  min-height: 220px;
 }
 
 .bubble-card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .mini-hint {
   font-size: 12px;
-  font-weight: 700;
-  color: #5b7fa6;
-  background: rgba(255, 255, 255, 0.75);
-  padding: 3px 10px;
-  border-radius: 999px;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 10px;
+  border-radius: 8px;
 }
 
 .lessons-circles {
+  flex: 1;
   display: flex;
-  justify-content: space-between;
+  justify-content: space-around;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
 }
 
 .lesson-circle {
-  width: 72px;
-  height: 72px;
+  width: clamp(86px, 10vw, 116px);
+  height: clamp(86px, 10vw, 116px);
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 10px;
   cursor: pointer;
   font-family: inherit;
-  transition: transform 0.25s var(--spring), box-shadow 0.25s ease;
+  transition: transform 0.25s var(--spring), box-shadow 0.25s ease, border-color 0.2s ease;
 }
 
 .lesson-circle.filled {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(186, 228, 255, 0.55), rgba(255, 198, 232, 0.55));
-  box-shadow:
-    0 8px 18px rgba(135, 185, 235, 0.2),
-    inset 0 2px 8px rgba(255, 255, 255, 1),
-    inset 0 -4px 10px rgba(255, 175, 220, 0.35);
+  background: linear-gradient(145deg, rgba(0, 229, 153, 0.18) 0%, rgba(11, 14, 89, 0.85) 100%);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 8px 20px rgba(0, 229, 153, 0.16);
 }
 
 .lesson-circle.empty {
-  background: rgba(255, 255, 255, 0.45);
-  border: 2px dashed rgba(145, 190, 235, 0.65);
-  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.8);
+  background: rgba(11, 14, 89, 0.45);
+  border: 1.5px dashed rgba(156, 163, 175, 0.35);
 }
 
 .lesson-circle:hover {
-  transform: scale(1.08) translateY(-2px);
+  transform: scale(1.06) translateY(-2px);
+  border-color: var(--accent);
 }
 
 .lesson-icon svg {
-  width: 20px;
-  height: 20px;
-  stroke: #3b6ea5;
+  width: 22px;
+  height: 22px;
+  stroke: var(--accent);
   stroke-width: 2.2;
   fill: none;
   stroke-linecap: round;
 }
 
 .lesson-name {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
-  color: var(--text-main);
+  color: var(--text-primary);
   text-align: center;
-  line-height: 1.15;
-  margin-top: 2px;
-  max-width: 60px;
+  line-height: 1.2;
+  margin-top: 5px;
+  max-width: 88px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .plus-sign {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 700;
-  color: #6b9ac4;
+  color: var(--text-secondary);
   line-height: 1;
 }
 
-/* 2. Gornji desni balončić: Profil */
+/* Kartica 2: Profil */
 .profile-bubble {
   display: flex;
   flex-direction: column;
@@ -267,33 +275,33 @@ h2 {
   justify-content: center;
   text-decoration: none;
   color: inherit;
-  min-height: 172px;
-  gap: 12px;
+  min-height: 220px;
+  gap: 14px;
 }
 
 .profile-bubble:hover {
-  transform: translateY(-3px) scale(1.02);
+  transform: translateY(-2px);
+  background: var(--bg-secondary-hover);
+  border-color: rgba(0, 229, 153, 0.35);
 }
 
 .avatar-circle {
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(168, 218, 255, 0.7), rgba(255, 182, 224, 0.7));
-  border: 2px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 8px 18px rgba(160, 190, 235, 0.22),
-    inset 0 2px 8px rgba(255, 255, 255, 0.95);
+  background: var(--bg-dominant);
+  border: 2px solid var(--accent);
+  box-shadow: 0 6px 18px rgba(0, 229, 153, 0.18);
 }
 
 .avatar-circle svg {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   fill: none;
-  stroke: #2c4c70;
+  stroke: var(--accent);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -304,12 +312,13 @@ h2 {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .profile-lines strong {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
+  color: var(--text-primary);
   text-align: center;
   max-width: 100%;
   overflow: hidden;
@@ -320,18 +329,18 @@ h2 {
 .bio-line {
   display: block;
   height: 7px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(168, 218, 255, 0.55), rgba(255, 182, 224, 0.55));
+  border-radius: 6px;
+  background: rgba(156, 163, 175, 0.25);
 }
-.line-1 { width: 78%; }
-.line-2 { width: 55%; }
+.line-1 { width: 62%; }
+.line-2 { width: 42%; background: rgba(0, 229, 153, 0.3); }
 
-/* 3. Donji balončić: Napravi svoj tim */
+/* Kartica 3: Napravi svoj tim */
 .team-bubble {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
@@ -339,30 +348,29 @@ h2 {
 }
 
 .team-bubble:hover {
-  transform: translateY(-3px) scale(1.015);
+  transform: translateY(-2px);
+  background: var(--bg-secondary-hover);
+  border-color: rgba(0, 229, 153, 0.35);
 }
 
 .team-emblem {
   flex-shrink: 0;
-  width: 68px;
-  height: 68px;
+  width: 70px;
+  height: 70px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(162, 216, 255, 0.65), rgba(255, 186, 226, 0.65));
-  border: 2px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 8px 20px rgba(145, 185, 235, 0.2),
-    inset 0 2px 8px rgba(255, 255, 255, 0.95);
+  background: var(--accent-soft);
+  border: 1.5px solid rgba(0, 229, 153, 0.4);
 }
 
 .team-emblem svg {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   fill: none;
-  stroke: #2c4c70;
-  stroke-width: 1.9;
+  stroke: var(--accent);
+  stroke-width: 2;
 }
 
 .team-text {
@@ -370,104 +378,130 @@ h2 {
 }
 
 .team-text h2 {
-  font-size: 18px;
+  font-size: 19px;
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
 .team-text p {
-  font-size: 13px;
-  color: var(--text-muted);
-  line-height: 1.4;
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.45;
 }
 
 .bubble-arrow {
-  font-size: 26px;
-  font-weight: 700;
-  color: #6b9ac4;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-dominant);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  border: 1px solid rgba(0, 229, 153, 0.3);
 }
 
 /* Guest ekran */
 .guest-welcome {
+  max-width: 520px;
+  margin: 6vh auto 0;
   text-align: center;
-  padding: 36px 24px;
-  margin-top: 24px;
+  padding: 38px 28px;
 }
 .bubble-badge {
   display: inline-block;
-  padding: 6px 16px;
-  border-radius: 999px;
-  font-size: 13px;
+  padding: 5px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
   font-weight: 800;
-  color: #3b6ea5;
-  background: linear-gradient(135deg, rgba(186, 226, 255, 0.7), rgba(255, 204, 234, 0.7));
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(0, 229, 153, 0.3);
   margin-bottom: 14px;
 }
 .subtitle {
-  font-size: 14px;
-  color: var(--text-muted);
-  margin-bottom: 22px;
-  line-height: 1.5;
+  font-size: 15px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+  line-height: 1.55;
 }
 .welcome-actions {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 
-/* ===== DUGMIĆI I INPUTI (BEZ OŠTRIH IVICA) ===== */
+/* 3. AKCENTNA BOJA (~14%): Glavna dugmad (#00E599) vs. Sporedna dugmad (#151B26) */
 .btn, .top-login {
-  display: block;
-  width: 100%;
-  padding: 14px 22px;
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
-  border-radius: 999px;
-  background: linear-gradient(135deg, #8ec5fc 0%, #f5a9d0 100%);
-  color: #1e293b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 148px;
+  padding: 13px 24px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: var(--accent);
+  color: #0B0E59;
   font: inherit;
   font-weight: 800;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
   margin-bottom: 10px;
-  box-shadow:
-    0 8px 20px rgba(160, 195, 240, 0.28),
-    inset 0 2px 6px rgba(255, 255, 255, 0.85);
-  transition: transform 0.25s var(--spring), box-shadow 0.25s ease;
+  box-shadow: 0 6px 20px rgba(0, 229, 153, 0.25);
+  transition: transform 0.2s var(--spring), background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .btn:hover {
-  transform: translateY(-2px) scale(1.02);
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(0, 229, 153, 0.35);
 }
 
+/* Sporedna dugmad */
 .btn-bubble-soft, .btn-secondary {
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--text-main);
+  background: rgba(243, 244, 246, 0.08);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-card);
+  box-shadow: none;
+}
+.btn-bubble-soft:hover, .btn-secondary:hover {
+  background: rgba(243, 244, 246, 0.14);
+  border-color: var(--text-secondary);
+  box-shadow: none;
 }
 
 .search-input, .bubble-input {
   width: 100%;
-  padding: 14px 20px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  background: rgba(255, 255, 255, 0.82);
+  padding: 13px 16px;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--border-card);
+  background: var(--bg-dominant);
   font: inherit;
-  color: var(--text-main);
+  color: var(--text-primary);
   margin-bottom: 12px;
   outline: none;
-  box-shadow: inset 0 2px 6px rgba(140, 180, 225, 0.14);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.search-input::placeholder, .bubble-input::placeholder {
+  color: var(--text-secondary);
 }
 .search-input:focus, .bubble-input:focus {
-  border-color: #93c5fd;
-  background: #ffffff;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0, 229, 153, 0.18);
 }
 
-/* ===== MODALI (POPUP BALONČIĆI) ===== */
+/* 4. MINI PROZORI / MODALI */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(225, 238, 255, 0.55);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(5, 7, 45, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -476,14 +510,18 @@ h2 {
 }
 
 .modal-bubble {
-  max-width: 420px;
+  max-width: 440px;
   margin-bottom: 0;
-  animation: popIn 0.28s var(--spring);
+  background: var(--bg-secondary);
+  border: 1.5px solid rgba(0, 229, 153, 0.3);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  animation: popIn 0.22s var(--spring);
 }
 
 .modal-bubble h3 {
   font-size: 20px;
   font-weight: 800;
+  color: var(--text-primary);
   margin-bottom: 6px;
 }
 
@@ -495,18 +533,21 @@ h2 {
 }
 
 .tag-pill {
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  background: linear-gradient(135deg, rgba(186, 226, 255, 0.5), rgba(255, 204, 234, 0.5));
+  padding: 7px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(0, 229, 153, 0.3);
+  background: var(--accent-soft);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-main);
+  color: var(--accent);
   cursor: pointer;
-  transition: transform 0.2s var(--spring);
+  transition: transform 0.2s var(--spring), background 0.2s ease;
 }
-.tag-pill:hover { transform: scale(1.06); }
+.tag-pill:hover {
+  background: rgba(0, 229, 153, 0.22);
+  transform: scale(1.03);
+}
 
 .visibility-toggle {
   display: flex;
@@ -519,51 +560,48 @@ h2 {
   display: block;
   text-align: center;
   padding: 11px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-radius: var(--radius-btn);
+  background: var(--bg-dominant);
+  border: 1.5px solid var(--border-card);
   font-size: 13px;
   font-weight: 700;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 .vis-option input:checked + span {
-  background: linear-gradient(135deg, rgba(147, 210, 255, 0.8), rgba(255, 179, 222, 0.8));
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .modal-buttons {
   display: flex;
+  justify-content: flex-end;
   gap: 10px;
 }
 .modal-buttons .btn {
   margin-bottom: 0;
+  min-width: 110px;
 }
 
 @keyframes popIn {
-  from { opacity: 0; transform: scale(0.9) translateY(10px); }
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-/* ===== DONJA NAVIGACIJA (PLUTAJUĆI BALONČIĆ) ===== */
+/* 5. DONJA NAVIGACIJA (OSTAVLJENA ORIGINALNA) */
 .bottom-nav {
   position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 32px);
-  max-width: 440px;
-  height: 68px;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 72px;
   display: flex;
   gap: 8px;
   padding: 8px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(240, 248, 255, 0.75), rgba(255, 240, 249, 0.78));
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 12px 30px rgba(130, 170, 220, 0.2),
-    inset 0 2px 8px rgba(255, 255, 255, 0.95),
-    inset 0 -3px 10px rgba(255, 182, 224, 0.25);
+  background: white;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.1);
   z-index: 40;
 }
 
@@ -572,37 +610,36 @@ h2 {
   display: flex;
   justify-content: center;
   align-items: center;
-  border-radius: 999px;
-  transition: transform 0.25s var(--spring), background 0.25s ease;
+  border-radius: 12px;
+  transition: transform 0.15s, background 0.15s;
 }
 
 .bottom-nav a:hover {
-  background: rgba(255, 255, 255, 0.65);
-  transform: scale(1.06);
+  background: #ececef;
+  transform: scale(1.05);
 }
 
 .bottom-nav a[aria-current="page"] {
-  background: linear-gradient(135deg, rgba(162, 216, 255, 0.75), rgba(255, 186, 226, 0.75));
-  box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.9);
+  background: #dcdce0;
 }
 
 .bottom-nav svg {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   fill: none;
-  stroke: var(--text-main);
-  stroke-width: 2.1;
+  stroke: #1c1c1e;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 /* Pomoćne klase za ostale stranice */
 [hidden] { display: none !important; }
-.field-label { margin-bottom: 8px; font-weight: 700; }
-.form-msg { min-height: 1.2em; margin-bottom: 12px; font-size: 14px; color: #e11d48; }
+.field-label { margin-bottom: 8px; font-weight: 700; color: var(--text-primary); }
+.form-msg { min-height: 1.2em; margin-bottom: 12px; font-size: 14px; color: #f87171; }
 .form-msg:empty { min-height: 0; margin: 0; }
-.form-msg.ok { color: #16a34a; }
+.form-msg.ok { color: var(--accent); }
 .role-picker { display: flex; gap: 8px; margin-bottom: 12px; }
 .role-picker label { flex: 1; position: relative; }
 .role-picker input { position: absolute; opacity: 0; pointer-events: none; }
@@ -610,29 +647,36 @@ h2 {
   display: block;
   padding: 14px;
   text-align: center;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  border-radius: 999px;
+  background: var(--bg-dominant);
+  border: 1.5px solid var(--border-card);
+  border-radius: var(--radius-btn);
   font-weight: 700;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 .role-picker input:checked + span {
-  background: linear-gradient(135deg, #8ec5fc 0%, #f5a9d0 100%);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .code-input { text-align: center; font-size: 26px; letter-spacing: 10px; }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.info-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+.info-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-card); }
 .info-row:last-child { border-bottom: none; }
-.info-label { color: var(--text-muted); }
-.info-value { text-align: right; word-break: break-all; font-weight: 600; }
+.info-label { color: var(--text-secondary); }
+.info-value { text-align: right; word-break: break-all; font-weight: 700; color: var(--text-primary); }
 
-/* Responzivnost za baš uske telefone */
-@media (max-width: 390px) {
+/* Responzivnost */
+@media (max-width: 640px) {
+  main {
+    width: 92vw;
+  }
   .bento-grid {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
   }
   .lesson-circle {
-    width: 76px;
-    height: 76px;
+    width: 82px;
+    height: 82px;
   }
 }
