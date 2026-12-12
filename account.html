@@ -4,156 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Moj nalog</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="account.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 </head>
 <body>
   <div class="bg-orb orb-blue" aria-hidden="true"></div>
   <div class="bg-orb orb-pink" aria-hidden="true"></div>
 
-  <main>
-    <div class="home-header">
-      <h1>Moj nalog</h1>
-      <button type="button" class="btn btn-bubble-soft user" id="toggle-edit-btn" hidden>Uredi profil</button>
-    </div>
+  <main id="root"></main>
 
-    <!-- GUEST (isto kao kod njih) -->
-    <div class="guest" hidden>
-      <div class="card">Nisi ulogovan.</div>
-      <a class="btn" href="login.html">Login</a>
-      <a class="btn btn-bubble-soft" href="signup.html">Sign up</a>
-    </div>
-
-    <!-- ULOGOVAN KORISNIK -->
-    <div class="user account-scroll-stack" hidden>
-
-      <!-- BALONČIĆ 1: Profilni deo (Slika, ime, aktivnost, poslednja prijava, osnovni podaci) -->
-      <section class="bubble-card account-hero-card" id="profil">
-        <div class="account-hero-top">
-          <div class="account-avatar-wrap">
-            <img id="acc-avatar-img" src="" alt="Profilna slika" hidden>
-            <div class="avatar-circle large" id="acc-avatar-placeholder">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-            </div>
-            <label class="avatar-upload-badge edit-only" hidden title="Promeni profilnu sliku">
-              <input type="file" id="avatar-file-input" accept="image/*" hidden>
-              <span>+ Slika</span>
-            </label>
-          </div>
-
-          <div class="account-identity">
-            <div class="identity-badges">
-              <span class="greeting-pill" id="acc-role-badge">Student</span>
-              <span class="status-pill online" id="acc-status-pill">
-                <span class="status-dot"></span>
-                <span id="acc-status-text">Trenutno aktivan</span>
-              </span>
-            </div>
-
-            <h2 id="acc-name-display">Učitavanje...</h2>
-            <input type="text" class="bubble-input edit-only" id="acc-name-input" placeholder="Ime i prezime" hidden>
-
-            <p class="last-seen-text" id="acc-last-seen">Poslednja prijava: upravo sada</p>
-          </div>
-        </div>
-
-        <div class="account-meta-list" id="nalog-osnovno">
-          <div class="info-row">
-            <span class="info-label">Email</span>
-            <span class="info-value" id="acc-email">—</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">ID korisnika</span>
-            <span class="info-value" id="acc-id">—</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- BALONČIĆ 2: Opis, paragrafi i galerija slika -->
-      <section class="bubble-card" id="acc-content-card">
-        <div class="bubble-card-header">
-          <h2 id="acc-bio-heading">O meni i iskustvo</h2>
-          <button type="button" class="tag-pill edit-only" id="add-paragraph-btn" hidden>+ Dodaj paragraf</button>
-        </div>
-
-        <div id="paragraphs-container" class="paragraphs-list"></div>
-
-        <div class="gallery-header">
-          <h3>Slike i radovi</h3>
-          <label class="tag-pill edit-only" hidden>
-            <input type="file" id="gallery-file-input" accept="image/*" multiple hidden>
-            <span>+ Dodaj slike</span>
-          </label>
-        </div>
-
-        <div id="gallery-container" class="account-gallery"></div>
-      </section>
-
-      <!-- BALONČIĆ 3: Deo za TIM (samo za studente) -->
-      <section class="bubble-card" id="tim">
-        <div class="bubble-card-header">
-          <h2>Moj tim</h2>
-          <span class="mini-hint" id="team-role-tag">Admin tima</span>
-        </div>
-
-        <div id="team-view-mode">
-          <div class="info-row">
-            <span class="info-label">Naziv tima</span>
-            <span class="info-value" id="acc-team-name">Nema aktivnog tima</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Traženi predmet (1 max)</span>
-            <span class="info-value" id="acc-team-subject">—</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Vidljivost</span>
-            <span class="info-value" id="acc-team-vis">Public</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Opis tima</span>
-            <span class="info-value" id="acc-team-desc">Napravi tim na Home stranici ili podesi detalje u Edit modu.</span>
-          </div>
-        </div>
-
-        <div id="team-edit-mode" class="edit-only" hidden>
-          <label class="field-label">Naziv tima</label>
-          <input type="text" class="bubble-input" id="edit-team-name" placeholder="Naziv tvog tima">
-
-          <label class="field-label">Predmet koji tim traži</label>
-          <input type="text" class="bubble-input" id="edit-team-subject" placeholder="npr. Algoritmi i strukture podataka">
-
-          <label class="field-label">Vidljivost tima</label>
-          <div class="visibility-toggle">
-            <label class="vis-option">
-              <input type="radio" name="acc-team-vis" value="Public" checked>
-              <span>Public</span>
-            </label>
-            <label class="vis-option">
-              <input type="radio" name="acc-team-vis" value="Private">
-              <span>Private (kod)</span>
-            </label>
-          </div>
-
-          <label class="field-label">Opis tima</label>
-          <textarea class="bubble-input bubble-textarea" id="edit-team-desc" rows="3" placeholder="Kratak opis šta tim radi..."></textarea>
-        </div>
-      </section>
-
-      <!-- BALONČIĆ 4: Sačuvaj & Logout -->
-      <section class="bubble-card account-footer-card">
-        <div class="account-actions-row">
-          <button type="button" class="btn edit-only" id="save-profile-btn" hidden>Sačuvaj izmene</button>
-          <button type="button" class="btn btn-bubble-soft" onclick="logout()">Logout</button>
-        </div>
-      </section>
-
-    </div>
-  </main>
-
-  <!-- NJIHOVA DONJA NAVIGACIJA -->
   <nav class="bottom-nav">
     <a href="index.html" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg></a>
     <a href="search.html" aria-label="Pretraga"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></a>
@@ -162,6 +26,6 @@
   </nav>
 
   <script src="auth.js"></script>
-  <script src="account.js"></script>
+  <script type="text/babel" src="account.jsx"></script>
 </body>
 </html>
