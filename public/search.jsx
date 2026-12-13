@@ -177,6 +177,24 @@ function SearchApp() {
     return () => document.removeEventListener("mousedown", zatvoriNaKlikVan);
   }, []);
 
+  function primeniMatchStanje({ stanje, clanstva, adminTimovi: mojiTimovi }) {
+    setMatchStanje(stanje);
+    setMojaClanstva(clanstva);
+    setAdminTimovi(mojiTimovi);
+    setKaoTim((prev) => (mojiTimovi.some((t) => t.tim_id === prev) ? prev : ""));
+  }
+
+  // Posle lajka ili ulaska u tim osvežava se samo stanje dugmadi (4 mala upita),
+  // a ne cela lista profila i timova
+  async function osveziStanje() {
+    if (!user) return;
+    try {
+      primeniMatchStanje(await ucitajMatchStanje(user));
+    } catch (err) {
+      console.error("Greška pri osvežavanju stanja:", err);
+    }
+  }
+
   const osveziListu = useCallback(async () => {
     setUcitavaSe(true);
     try {
@@ -188,21 +206,24 @@ function SearchApp() {
         return;
       }
 
-      // Uklonjeni (✕ / swipe levo) se čuvaju u bazi (supabase/skriveni.sql)
-      const { data: skriveni, error: greskaSkrivenih } = await db.from("skrivena_stavka").select("stavka_id");
-      if (!greskaSkrivenih) setOdbijeniIds((skriveni || []).map((s) => s.stavka_id));
+      // Svi upiti idu ODJEDNOM (jedno čekanje umesto četiri zaredom),
+      // i traže samo kolone koje se prikazuju
+      const [skrivenoOdg, matchPodaci, profiliOdg, timoviOdg] = await Promise.all([
+        db.from("skrivena_stavka").select("stavka_id"), // uklonjeni (✕ / swipe levo), supabase/skriveni.sql
+        ucitajMatchStanje(ja),
+        db.from("profil")
+          .select("id, ime, uloga, opis, avatar_url, predmeti, cena_po_satu, skola, slobodan_odmah")
+          .neq("id", ja.id)
+          .limit(300),
+        db.from("tim")
+          .select("tim_id, naziv, predmet, vidljivost, kod_tima, mentor_id, razgovor_id, skola, tim_clan(status)")
+          .limit(100)
+      ]);
 
-      const { stanje, clanstva, adminTimovi: mojiTimovi } = await ucitajMatchStanje(ja);
-      setMatchStanje(stanje);
-      setMojaClanstva(clanstva);
-      setAdminTimovi(mojiTimovi);
-      setKaoTim((prev) => (mojiTimovi.some((t) => t.tim_id === prev) ? prev : ""));
-
-      const { data: profiliData } = await db
-        .from("profil")
-        .select("*")
-        .neq("id", ja.id)
-        .limit(300);
+      if (!skrivenoOdg.error) setOdbijeniIds((skrivenoOdg.data || []).map((s) => s.stavka_id));
+      primeniMatchStanje(matchPodaci);
+      const profiliData = profiliOdg.data;
+      const timoviData = timoviOdg.data;
 
       // Sakrij nepopunjene accountove koji nemaju ni predmete ni školu (nema crtica "—")
       const praviKorisnici = (profiliData || [])
@@ -238,11 +259,6 @@ function SearchApp() {
             slobodan: p.slobodan_odmah !== false
           };
         });
-
-      const { data: timoviData } = await db
-        .from("tim")
-        .select("*, tim_clan(status)")
-        .limit(100);
 
       const praviTimovi = (timoviData || [])
         .filter((t) => Boolean((t.predmet || "").trim()) || Boolean((t.skola || "").trim()))
@@ -479,7 +495,7 @@ function SearchApp() {
       }
     } finally {
       setRadiNa(null);
-      osveziListu();
+      osveziStanje(); // samo stanje dugmadi, ne cela lista
     }
   }
 
@@ -515,7 +531,7 @@ function SearchApp() {
     if (error) return alert(error.message);
     alert(`Zahtev za ulazak u tim sa kodom ${kod} je poslat. Admin tima treba da ga odobri.`);
     setPrivatniKod("");
-    osveziListu();
+    osveziStanje();
   }
 
   // ===== SWIPE KARTICE LOGIKA (bez vraćanja prethodnog) =====
