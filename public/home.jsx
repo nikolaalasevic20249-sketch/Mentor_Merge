@@ -466,18 +466,27 @@ function HomeApp() {
             {razgovori.length === 0 && (
               <div className="mini-notif-item"><span>Razgovor se otvara kad se match prihvati.</span></div>
             )}
-            {razgovori.slice(0, 5).map((r) => (
-              <a key={r.id} href={`inbox.html?razgovor=${r.id}`} className="mini-notif-item klik">
-                <div className="profile-avatar-ring mali">
-                  {r.avatar ? <img src={r.avatar} alt="" /> : inicijali(r.naziv)}
-                </div>
-                <div className="mini-notif-telo">
-                  <strong>{r.naziv}{r.grupni && <em> · grupa</em>}</strong>
-                  <span>{r.poslednja}</span>
-                </div>
-                <time>{preKoliko(r.vreme)}</time>
-              </a>
-            ))}
+            {razgovori.slice(0, 5).map((r) => {
+              let neproc = false;
+              try {
+                const mapa = JSON.parse(localStorage.getItem(`mm_read_${user.id}`) || "{}");
+                const mutirani = JSON.parse(localStorage.getItem(`mm_muted_${user.id}`) || "[]");
+                neproc = !mutirani.includes(r.id) && new Date(r.vreme).getTime() > (mapa[r.id] || 0);
+              } catch {}
+              return (
+                <a key={r.id} href={`inbox.html?razgovor=${r.id}`} className={`mini-notif-item klik ${neproc ? "novo" : ""}`}>
+                  <div className="profile-avatar-ring mali">
+                    {r.avatar ? <img src={r.avatar} alt="" /> : inicijali(r.naziv)}
+                  </div>
+                  <div className="mini-notif-telo">
+                    <strong>{r.naziv}{r.grupni && <em> · grupa</em>}</strong>
+                    <span style={neproc ? { color: "#FFFFFF", fontWeight: 800 } : undefined}>{r.poslednja}</span>
+                  </div>
+                  {neproc && <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#00E599", flexShrink: 0 }} />}
+                  <time>{preKoliko(r.vreme)}</time>
+                </a>
+              );
+            })}
           </div>
         </div>
 

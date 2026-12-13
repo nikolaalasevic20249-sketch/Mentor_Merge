@@ -340,3 +340,74 @@ pokreniStranicuPotvrde();
   document.querySelectorAll(".user").forEach(el => (el.hidden = !user));
   if (user) prikaziNalog();
 })();
+// ---------- ZELENI KRUŽIĆ NA INBOX IKONICI U NAVIGACIJI ----------
+(function pokreniNavBadge() {
+  const style = document.createElement("style");
+  style.textContent = `
+    .bottom-nav a[href="inbox.html"] { position: relative; }
+    .bottom-nav a[href="inbox.html"].ima-novo::after {
+      content: "";
+      position: absolute;
+      top: 11px;
+      right: calc(50% - 17px);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #00E599;
+      box-shadow: 0 0 0 2.5px #141826, 0 0 10px rgba(0, 229, 153, 0.85);
+      pointer-events: none;
+    }
+  `;
+  document.head.appendChild(style);
+
+  window.osveziInboxBadge = async function () {
+    const link = document.querySelector('.bottom-nav a[href="inbox.html"]');
+    if (!link) return;
+    const user = await trenutniKorisnik();
+    if (!user) return link.classList.remove("ima-novo");
+
+    let mutirani = [];
+    try { mutirani = JSON.parse(localStorage.getItem(`mm_muted_${user.id}`) || "[]"); } catch {}
+    let procitanoMapa = {};
+    try { procitanoMapa = JSON.parse(localStorage.getItem(`mm_read_${user.id}`) || "{}"); } catch {}
+
+    const [{ count: neprocObav }, { data: mojiClanovi }] = await Promise.all([
+      db.from("obavestenje")
+        .select("obavestenje_id", { count: "exact", head: true })
+        .eq("korisnik_id", user.id)
+        .eq("procitano", false),
+      db.from("razgovor_clan")
+        .select("razgovor_id")
+        .eq("korisnik_id", user.id)
+    ]);
+
+    let imaNovihPoruka = false;
+    const ids = (mojiClanovi || []).map(c => c.razgovor_id).filter(id => !mutirani.includes(id));
+    if (ids.length) {
+      const { data: zadnje } = await db
+        .from("poruka")
+        .select("razgovor_id, korisnik_id, datum_kreiranja")
+        .in("razgovor_id", ids)
+        .neq("korisnik_id", user.id)
+        .order("datum_kreiranja", { ascending: false })
+        .limit(40);
+
+      imaNovihPoruka = (zadnje || []).some(p => {
+        const zadnjeVidjeno = procitanoMapa[p.razgovor_id] || 0;
+        return new Date(p.datum_kreiranja).getTime() > zadnjeVidjeno;
+      });
+    }
+
+    link.classList.toggle("ima-novo", (neprocObav || 0) > 0 || imaNovihPoruka);
+  };
+
+  (async () => {
+    const user = await trenutniKorisnik();
+    if (!user) return;
+    await window.osveziInboxBadge();
+    db.channel("nav-badge-" + user.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "poruka" }, () => window.osveziInboxBadge())
+      .on("postgres_changes", { event: "*", schema: "public", table: "obavestenje", filter: `korisnik_id=eq.${user.id}` }, () => window.osveziInboxBadge())
+      .subscribe();
+  })();
+})();

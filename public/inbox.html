@@ -1,156 +1,745 @@
 <!DOCTYPE html>
 <html lang="sr" style="background:#0B0E59;">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <style>html,body{background:#0B0E59;margin:0;}</style>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inbox</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <style>html,body{background:#0B0E59;margin:0;}</style>
+  <title>Inbox — MentoMerge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <style>
-    /* Inbox koristi širu stranicu od ostalih */
-    .inbox-page main { max-width: 1100px; padding: 16px 16px 0; }
+    /* ===== INSTAGRAM DARK MODE INBOX ===== */
+    .inbox-page main {
+      max-width: 1160px;
+      padding: 16px 16px calc(98px + env(safe-area-inset-bottom, 0px));
+    }
 
     .inbox {
       display: flex;
-      height: calc(100dvh - 72px - 32px);
-      background: white;
-      color: #1c1c1e;
-      border-radius: 20px;
+      height: calc(100dvh - 114px - env(safe-area-inset-bottom, 0px));
+      background: rgba(14, 18, 36, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: #F3F4F6;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
       overflow: hidden;
-      box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
     }
 
     /* ---------- LEVO: lista razgovora ---------- */
     .inbox-lista {
-      width: 340px;
+      width: 355px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
-      border-right: 1px solid #ececef;
+      background: #101428;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .lista-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 8px; }
-    .lista-header h1 { margin: 0; font-size: 24px; color: #1c1c1e; }
-    .novi-btn { padding: 8px 14px; border-radius: 12px; border: none; background: #1c1c1e; color: white; font: inherit; cursor: pointer; }
+    .lista-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 18px 10px;
+    }
+    .lista-header h1 {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.02em;
+    }
+    .novi-btn {
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 229, 153, 0.45);
+      background: rgba(0, 229, 153, 0.14);
+      color: #00E599;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+    .novi-btn:hover { background: rgba(0, 229, 153, 0.24); }
+
     .inbox-pretraga {
-      margin: 0 16px 8px; padding: 10px 14px; border-radius: 12px;
-      border: none; background: #f2f2f7; color: #1c1c1e; font: inherit; outline: none;
+      margin: 0 16px 10px;
+      padding: 10px 14px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.06);
+      color: #F9FAFB;
+      font: inherit;
+      font-size: 14px;
+      outline: none;
     }
-    #razgovori-lista { flex: 1; overflow-y: auto; }
-    .lista-poruka { padding: 24px 16px; color: #666; text-align: center; font-size: 14px; }
+    .inbox-pretraga::placeholder { color: #9CA3AF; }
+    .inbox-pretraga:focus { border-color: rgba(0, 229, 153, 0.5); }
+
+    #razgovori-lista { flex: 1; overflow-y: auto; padding-bottom: 8px; }
+    .lista-poruka { padding: 24px 16px; color: #9CA3AF; text-align: center; font-size: 14px; }
 
     .razgovor-item {
-      display: flex; gap: 12px; align-items: center;
-      width: 100%; padding: 12px 16px;
-      border: none; background: none; color: #1c1c1e; font: inherit; text-align: left; cursor: pointer;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      background: transparent;
+      color: #F3F4F6;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s;
     }
-    .razgovor-item:hover { background: #f5f5f7; }
-    .razgovor-item.aktivan { background: #ececef; }
+    .razgovor-item:hover { background: rgba(255, 255, 255, 0.05); }
+    .razgovor-item.aktivan { background: rgba(255, 255, 255, 0.09); }
+
     .razgovor-tekst { flex: 1; min-width: 0; }
-    .razgovor-red { display: flex; justify-content: space-between; gap: 8px; }
-    .razgovor-ime { font-weight: 600; color: #1c1c1e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .razgovor-ime small { font-weight: 400; color: #666; }
-    .razgovor-vreme { font-size: 12px; color: #888; flex-shrink: 0; }
-    .razgovor-pregled { font-size: 14px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .razgovor-red { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .razgovor-ime {
+      font-weight: 700;
+      font-size: 15px;
+      color: #F9FAFB;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .razgovor-ime small { font-weight: 600; color: #9CA3AF; }
+    .razgovor-vreme { font-size: 11.5px; color: #8E95A9; flex-shrink: 0; }
+    .razgovor-pregled {
+      font-size: 13.5px;
+      color: #9CA3AF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .razgovor-pregled.novo { color: #FFFFFF; font-weight: 800; }
+
+    .neprocitano-tacka {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #00E599;
+      box-shadow: 0 0 8px rgba(0, 229, 153, 0.8);
+      flex-shrink: 0;
+    }
 
     .avatar {
-      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
-      background: #dcdce0; color: #1c1c1e; font-weight: 600; font-size: 15px;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #242B4D, #1B213E);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #F9FAFB;
+      font-weight: 800;
+      font-size: 15px;
     }
-    .avatar.grupa { background: #1c1c1e; color: white; }
+    .avatar.grupa {
+      background: rgba(0, 229, 153, 0.14);
+      border-color: rgba(0, 229, 153, 0.45);
+      color: #00E599;
+    }
+
+    /* ---------- OBAVEŠTENJA: jasno odvojena od chatova ---------- */
+    .razgovor-item.zakacen {
+      margin: 4px 10px 10px;
+      width: calc(100% - 20px);
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(0, 229, 153, 0.12), rgba(96, 165, 250, 0.10));
+      border: 1px solid rgba(0, 229, 153, 0.35);
+      padding: 12px 14px;
+    }
+    .razgovor-item.zakacen:hover,
+    .razgovor-item.zakacen.aktivan {
+      background: linear-gradient(135deg, rgba(0, 229, 153, 0.2), rgba(96, 165, 250, 0.16));
+      border-color: #00E599;
+    }
+    .obav-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(0, 229, 153, 0.18);
+      color: #00E599;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .obav-ikona {
+      background: rgba(0, 229, 153, 0.16);
+      border-color: rgba(0, 229, 153, 0.45);
+      color: #00E599;
+    }
+    .obav-ikona svg {
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .badge {
+      min-width: 21px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #00E599;
+      color: #09131E;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-align: center;
+      flex-shrink: 0;
+    }
 
     /* ---------- DESNO: otvoren razgovor ---------- */
-    .inbox-chat { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #f5f5f7; }
-    .prazno { margin: auto; color: #888; text-align: center; padding: 24px; }
+    .inbox-chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: #0B0F22;
+    }
+    .prazno { margin: auto; color: #8E95A9; text-align: center; padding: 24px; font-size: 15px; }
     #aktivni-chat, #obavestenja-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
-    /* ---------- Obaveštenja: zakačena stavka + lista ---------- */
-    .razgovor-item.zakacen { border-bottom: 1px solid #ececef; }
-    .obav-ikona { background: #1c1c1e; }
-    .obav-ikona svg { width: 22px; height: 22px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .badge {
-      min-width: 20px; padding: 2px 6px; border-radius: 10px;
-      background: #ff3b30; color: white; font-size: 12px; font-weight: 600; text-align: center;
+    .obav-lista { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .obav-kartica {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: #141933;
+      color: #F3F4F6;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 14px;
     }
-    .razgovor-pregled.novo { color: #1c1c1e; font-weight: 600; }
-
-    .obav-lista { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-    .obav-kartica { display: flex; gap: 12px; align-items: center; background: white; color: #1c1c1e; border-radius: 16px; padding: 14px; }
-    .obav-kartica.novo { box-shadow: inset 4px 0 0 #1c1c1e; }
-    .obav-tekst { flex: 1; min-width: 0; }
-    .obav-vreme { font-size: 12px; color: #888; margin-top: 2px; }
-    .obav-btn { padding: 8px 12px; border-radius: 12px; border: none; background: #1c1c1e; color: white; font: inherit; font-size: 14px; cursor: pointer; flex-shrink: 0; }
+    .obav-kartica.novo {
+      border-color: rgba(0, 229, 153, 0.45);
+      box-shadow: inset 4px 0 0 #00E599;
+    }
+    .obav-tekst { flex: 1; min-width: 0; font-size: 14.5px; }
+    .obav-vreme { font-size: 12px; color: #8E95A9; margin-top: 3px; }
+    .obav-btn {
+      padding: 8px 13px;
+      border-radius: 11px;
+      border: none;
+      background: #00E599;
+      color: #08121E;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
     .obav-btn:disabled { opacity: 0.5; cursor: default; }
-    .obav-btn.sekundarno { background: #e5e5ea; color: #1c1c1e; }
-    .obav-dugmad { display: flex; gap: 6px; flex-shrink: 0; }
-    .obav-status { font-size: 13px; color: #888; }
-
-    .chat-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: white; color: #1c1c1e; border-bottom: 1px solid #ececef; }
-    .chat-header strong { display: block; color: #1c1c1e; }
-    .chat-podnaslov { font-size: 13px; color: #666; }
-    .back-btn { display: none; background: none; border: none; font-size: 22px; cursor: pointer; padding: 0 4px; color: #1c1c1e; }
-
-    .chat-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 16px; }
-    .msg { padding: 8px 12px; border-radius: 16px; max-width: 70%; word-wrap: break-word; font-size: 15px; }
-    .msg.mine { background: #1c1c1e; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
-    .msg.other { background: white; color: #1c1c1e; align-self: flex-start; border-bottom-left-radius: 4px; }
-    .msg-autor { font-size: 12px; font-weight: 600; color: #666; margin-bottom: 2px; }
-    .msg-vreme { font-size: 11px; opacity: 0.6; text-align: right; margin-top: 2px; }
-    .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
-    .msg.other a { color: #0a66c2; }
-
-    /* ---------- Video poziv (dugme u zaglavlju razgovora) ---------- */
-    .poziv-wrap { margin-left: auto; position: relative; }
-    .poziv-btn {
-      width: 40px; height: 40px; border-radius: 50%; border: none; background: #f2f2f7;
-      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    .obav-btn.sekundarno {
+      background: rgba(255, 255, 255, 0.09);
+      color: #E5E7EB;
     }
-    .poziv-btn:hover, .poziv-btn[aria-expanded="true"] { background: #e5e5ea; }
-    .poziv-btn svg { width: 22px; height: 22px; fill: none; stroke: #1c1c1e; stroke-width: 2; stroke-linejoin: round; }
+    .obav-dugmad { display: flex; gap: 6px; flex-shrink: 0; }
+    .obav-status { font-size: 13px; color: #9CA3AF; font-weight: 700; }
+
+    .chat-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #101428;
+      color: #F9FAFB;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .chat-header strong { display: block; color: #FFFFFF; font-size: 15.5px; }
+    .chat-podnaslov { font-size: 12.5px; color: #9CA3AF; }
+    .back-btn {
+      display: none;
+      background: none;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      padding: 0 4px;
+      color: #F9FAFB;
+    }
+    .header-akcije { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 16px;
+    }
+    .msg {
+      padding: 10px 14px;
+      border-radius: 18px;
+      max-width: 72%;
+      word-wrap: break-word;
+      font-size: 14.5px;
+      line-height: 1.42;
+      animation: msgIn 0.18s ease-out;
+    }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg.mine {
+      background: linear-gradient(135deg, #00C885, #009E6B);
+      color: #06131C;
+      font-weight: 600;
+      align-self: flex-end;
+      border-bottom-right-radius: 5px;
+    }
+    .msg.other {
+      background: #181E3C;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: #F3F4F6;
+      align-self: flex-start;
+      border-bottom-left-radius: 5px;
+    }
+    .msg-autor { font-size: 11.5px; font-weight: 800; color: #00E599; margin-bottom: 3px; }
+    .msg-vreme { font-size: 10.5px; opacity: 0.72; text-align: right; margin-top: 4px; }
+    .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
+    .msg.other a { color: #60A5FA; }
+
+    /* ---------- FAJL PORUKA & FILE REQUEST KARTICA ---------- */
+    .fajl-kartica {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      text-decoration: none !important;
+      margin-top: 2px;
+    }
+    .fajl-ikona {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .fajl-info { min-width: 0; flex: 1; }
+    .fajl-info strong { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fajl-info span { font-size: 11.5px; opacity: 0.8; }
+
+    .req-kartica {
+      width: min(360px, 86%);
+      max-width: none;
+      background: #141A36 !important;
+      color: #F3F4F6 !important;
+      border: 1.5px solid rgba(0, 229, 153, 0.45) !important;
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .req-zaglavlje {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .req-bedz {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(0, 229, 153, 0.16);
+      color: #00E599;
+    }
+    .req-bedz.zatvoren {
+      background: rgba(248, 113, 113, 0.16);
+      color: #FCA5A5;
+    }
+    .req-naslov { font-size: 15px; font-weight: 800; color: #FFFFFF; margin-bottom: 3px; }
+    .req-opis { font-size: 12.5px; color: #9CA3AF; margin-bottom: 10px; }
+    .req-predaje { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .req-predaja-red {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 12.5px;
+    }
+    .req-predaja-red a {
+      color: #00E599 !important;
+      font-weight: 800;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .req-akcija-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px dashed rgba(0, 229, 153, 0.55);
+      background: rgba(0, 229, 153, 0.10);
+      color: #00E599;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+    .req-akcija-btn:hover { background: rgba(0, 229, 153, 0.2); }
+
+    /* ---------- Video poziv & Grupa dugmad u headeru ---------- */
+    .poziv-wrap { position: relative; }
+    .poziv-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
+      color: #F3F4F6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: 0.16s;
+    }
+    .poziv-btn:hover, .poziv-btn[aria-expanded="true"] {
+      background: rgba(0, 229, 153, 0.16);
+      border-color: rgba(0, 229, 153, 0.45);
+      color: #00E599;
+    }
+    .poziv-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
     .poziv-meni {
-      position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; width: 270px;
-      display: flex; flex-direction: column; gap: 2px; padding: 8px;
-      background: white; border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      z-index: 20;
+      width: 270px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px;
+      background: #161C38;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
     }
     .poziv-meni[hidden] { display: none; }
-    .poziv-naslov { font-size: 12px; font-weight: 600; color: #888; padding: 6px 10px; }
+    .poziv-naslov { font-size: 12px; font-weight: 700; color: #9CA3AF; padding: 6px 10px; }
     .poziv-stavka {
-      display: block; width: 100%; padding: 10px; border: none; border-radius: 10px; background: none;
-      color: #1c1c1e; font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer;
+      display: block;
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: none;
+      color: #F3F4F6;
+      font: inherit;
+      font-size: 13.5px;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
     }
-    .poziv-stavka:hover { background: #f2f2f7; }
-    .poziv-stavka.sporedno { color: #666; }
+    .poziv-stavka:hover { background: rgba(255, 255, 255, 0.08); }
+    .poziv-stavka.sporedno { color: #9CA3AF; }
     .poziv-unos-forma { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 8px; }
-    .poziv-unos-forma input { padding: 10px 12px; border-radius: 10px; border: 1px solid #dbdbdb; color: #1c1c1e; font: inherit; font-size: 14px; outline: none; }
-    .poziv-greska { font-size: 12px; color: #ff3b30; }
+    .poziv-unos-forma input {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .poziv-greska { font-size: 12px; color: #FCA5A5; }
     .poziv-greska:empty { display: none; }
-    .poziv-podesi { font-size: 13px; color: #0a66c2; padding: 8px 10px 4px; border-top: 1px solid #ececef; margin-top: 4px; }
+    .poziv-podesi { font-size: 12.5px; color: #00E599; padding: 8px 10px 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 4px; }
 
-    .chat-form { display: flex; gap: 8px; padding: 12px 16px; background: white; border-top: 1px solid #ececef; }
-    .chat-form input { flex: 1; min-width: 0; padding: 12px 16px; border-radius: 20px; border: 1px solid #dbdbdb; color: #1c1c1e; font: inherit; outline: none; }
-    .chat-form button { padding: 0 18px; border-radius: 20px; border: none; background: #1c1c1e; color: white; font: inherit; font-weight: 600; cursor: pointer; }
+    /* ---------- INPUT BAR + SMOOTH POPOVER ZA FAJLOVE ---------- */
+    .chat-form-wrap { position: relative; background: #101428; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .chat-form { display: flex; align-items: center; gap: 8px; padding: 11px 14px; }
+    .chat-form input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #F9FAFB;
+      font: inherit;
+      font-size: 14.5px;
+      outline: none;
+    }
+    .chat-form input[type="text"]::placeholder { color: #8E95A9; }
+    .chat-form input[type="text"]:focus { border-color: rgba(0, 229, 153, 0.5); }
 
-    /* ---------- Prozor za novi razgovor ---------- */
-    .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
-    .modal-kartica { background: white; color: #1c1c1e; border-radius: 20px; padding: 20px; width: 100%; max-width: 420px; max-height: 85vh; display: flex; flex-direction: column; gap: 12px; }
-    .modal-kartica h2 { font-size: 20px; color: #1c1c1e; }
+    .plus-fajl-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 229, 153, 0.45);
+      background: rgba(0, 229, 153, 0.14);
+      color: #00E599;
+      font-size: 21px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s;
+    }
+    .plus-fajl-btn.otvoren { transform: rotate(45deg); background: rgba(0, 229, 153, 0.25); }
+
+    .chat-form button[type="submit"] {
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: none;
+      background: #00E599;
+      color: #08121E;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Smooth popup prozor za fajlove / File Request */
+    .fajl-popover {
+      position: absolute;
+      left: 14px;
+      bottom: calc(100% + 10px);
+      width: min(330px, calc(100vw - 28px));
+      background: #161C38;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+      z-index: 25;
+      opacity: 0;
+      transform: translateY(12px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fajl-popover.vidljiv {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    .pop-opcija {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 13px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: #F9FAFB;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      margin-bottom: 6px;
+      transition: 0.16s;
+    }
+    .pop-opcija:hover { background: rgba(0, 229, 153, 0.12); border-color: rgba(0, 229, 153, 0.35); }
+    .pop-opcija strong { display: block; font-size: 13.5px; }
+    .pop-opcija span { font-size: 11.5px; color: #9CA3AF; }
+
+    .req-forma { display: flex; flex-direction: column; gap: 9px; margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .req-forma input {
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .rezim-izbor { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .rezim-izbor button {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: #CBD5E1;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rezim-izbor button.aktivan {
+      background: rgba(0, 229, 153, 0.18);
+      border-color: #00E599;
+      color: #00E599;
+    }
+
+    /* ---------- Modali (Novi razgovor & Podešavanja grupe) ---------- */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 22, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 950;
+    }
+    .modal[hidden] { display: none; }
+    .modal-kartica {
+      background: #141933;
+      color: #F3F4F6;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      padding: 20px;
+      width: 100%;
+      max-width: 430px;
+      max-height: 84vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-kartica h2 { margin: 0; font-size: 19px; color: #FFFFFF; }
     .tabovi { display: flex; gap: 8px; }
-    .tabovi button { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid #ddd; background: white; color: #1c1c1e; font: inherit; cursor: pointer; }
-    .tabovi button.aktivan { background: #1c1c1e; color: white; border-color: #1c1c1e; }
-    .modal-kartica input[type=text], .modal-kartica input[type=search] { padding: 10px 14px; border-radius: 12px; border: 1px solid #ddd; color: #1c1c1e; font: inherit; }
-    .ljudi-lista { overflow-y: auto; flex: 1; min-height: 120px; }
-    .osoba { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; cursor: pointer; width: 100%; border: none; background: none; color: #1c1c1e; font: inherit; text-align: left; }
-    .osoba:hover { background: #f5f5f7; }
-    .osoba input { width: 18px; height: 18px; }
+    .tabovi button {
+      flex: 1;
+      padding: 9px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: #CBD5E1;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tabovi button.aktivan {
+      background: #00E599;
+      color: #08121E;
+      border-color: #00E599;
+    }
+    .modal-kartica input[type=text], .modal-kartica input[type=search] {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #FFFFFF;
+      font: inherit;
+      outline: none;
+    }
+    .ljudi-lista { overflow-y: auto; flex: 1; min-height: 110px; display: flex; flex-direction: column; gap: 4px; }
+    .osoba {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      width: 100%;
+      border: none;
+      background: none;
+      color: #F3F4F6;
+      font: inherit;
+      text-align: left;
+    }
+    .osoba:hover { background: rgba(255, 255, 255, 0.07); }
+    .osoba input { width: 17px; height: 17px; accent-color: #00E599; }
     .modal-dugmad { display: flex; gap: 8px; }
-    .modal-dugmad .btn { margin: 0; }
+    .modal-dugmad .btn { margin: 0; flex: 1; }
 
-    /* ---------- Telefon: jedna kolona, kao WhatsApp na mobilnom ---------- */
+    .grupa-sekcija-naslov {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9CA3AF;
+      margin-top: 4px;
+    }
+    .grupa-akcije-red { display: flex; gap: 8px; }
+    .grupa-akcije-red button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #F3F4F6;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .grupa-akcije-red button.opasno {
+      border-color: rgba(248, 113, 113, 0.4);
+      background: rgba(248, 113, 113, 0.12);
+      color: #FCA5A5;
+    }
+
+    /* Plutajuća donja navigacija (ista kao na početnoj) */
+    .bottom-nav {
+      position: fixed;
+      left: 50%;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      width: min(92vw, 440px);
+      height: 70px;
+      padding: 8px;
+      border-radius: 26px;
+      background: rgba(20, 24, 38, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      gap: 6px;
+      z-index: 900;
+      box-sizing: border-box;
+    }
+    .bottom-nav a {
+      height: 100%;
+      border-radius: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #9CA3AF;
+      text-decoration: none;
+      border: 1.5px solid transparent;
+    }
+    .bottom-nav a svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .bottom-nav a[aria-current="page"] {
+      background: rgba(0, 229, 153, 0.13);
+      border-color: rgba(0, 229, 153, 0.55);
+      color: #00E599;
+    }
+
+    /* ---------- Telefon ---------- */
     @media (max-width: 768px) {
       .inbox-page main { padding: 0; }
-      .inbox { height: calc(100dvh - 72px); border-radius: 0; box-shadow: none; }
+      .inbox {
+        height: calc(100dvh - 94px - env(safe-area-inset-bottom, 0px));
+        border-radius: 0;
+        border: none;
+      }
       .inbox-lista { width: 100%; border-right: none; }
       .inbox-chat { display: none; }
       .inbox.chat-otvoren .inbox-lista { display: none; }
@@ -183,14 +772,14 @@
       <section class="inbox-chat">
         <div class="prazno" id="prazan-chat">Izaberi razgovor sa leve strane</div>
 
-        <!-- Obaveštenja (match-evi i ostalo) -->
+        <!-- Obaveštenja -->
         <div id="obavestenja-view" hidden>
           <header class="chat-header">
             <button class="back-btn" type="button" aria-label="Nazad">←</button>
             <div class="avatar obav-ikona"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
             <div>
               <strong>Obaveštenja</strong>
-              <div class="chat-podnaslov">Match-evi i novosti</div>
+              <div class="chat-podnaslov">Zahtevi za match, timovi i novosti</div>
             </div>
           </header>
           <div class="obav-lista" id="obavestenja-lista"></div>
@@ -200,30 +789,68 @@
           <header class="chat-header">
             <button class="back-btn" type="button" aria-label="Nazad">←</button>
             <div class="avatar" id="chat-avatar"></div>
-            <div>
+            <div style="min-width:0;">
               <strong id="chat-naslov"></strong>
               <div class="chat-podnaslov" id="chat-podnaslov"></div>
             </div>
-            <!-- Video poziv: šalje sačuvani Meet / Teams / Zoom link u razgovor (linkovi se čuvaju u Nalogu) -->
-            <div class="poziv-wrap" id="poziv-wrap" hidden>
-              <button class="poziv-btn" id="poziv-btn" type="button" title="Pošalji link za video poziv"
-                      aria-label="Video poziv" aria-haspopup="true" aria-expanded="false">
-                <svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg>
+            <div class="header-akcije">
+              <button class="poziv-btn" id="grupa-info-btn" type="button" title="Članovi i podešavanja grupe" hidden>
+                <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19c0-3.2 3-5 6.5-5s6.5 1.8 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4.5 1.3 4.5 4"/></svg>
               </button>
-              <div class="poziv-meni" id="poziv-meni" hidden></div>
+              <div class="poziv-wrap" id="poziv-wrap" hidden>
+                <button class="poziv-btn" id="poziv-btn" type="button" title="Pošalji link za video poziv"
+                        aria-label="Video poziv" aria-haspopup="true" aria-expanded="false">
+                  <svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg>
+                </button>
+                <div class="poziv-meni" id="poziv-meni" hidden></div>
+              </div>
             </div>
           </header>
+
           <div class="chat-box" id="poruke-lista"></div>
-          <form class="chat-form" id="poruka-forma">
-            <input type="text" id="poruka-input" placeholder="Napiši poruku..." required autocomplete="off">
-            <button type="submit">Pošalji</button>
-          </form>
+
+          <div class="chat-form-wrap">
+            <!-- Smooth prozor za slanje fajla / File Request (samo mentor i admin grupe) -->
+            <div class="fajl-popover" id="fajl-popover">
+              <button type="button" class="pop-opcija" id="opt-posalji-fajl">
+                <span style="font-size:20px;">📎</span>
+                <div>
+                  <strong>Pošalji fajl u chat</strong>
+                  <span>PDF, slika, kod ili dokument za sve</span>
+                </div>
+              </button>
+              <button type="button" class="pop-opcija" id="opt-otvori-req">
+                <span style="font-size:20px;">📥</span>
+                <div>
+                  <strong>Zatraži fajl (File Request)</strong>
+                  <span>Članovi grupe kače fajlove ovde</span>
+                </div>
+              </button>
+              <form class="req-forma" id="req-forma" hidden>
+                <input type="text" id="req-naslov" placeholder="Naziv zadatka / fajla (npr. Domaći 1)..." required>
+                <div class="rezim-izbor" id="req-rezim-izbor">
+                  <button type="button" data-rezim="svako" class="aktivan">Svako po 1 fajl</button>
+                  <button type="button" data-rezim="jedan">Samo 1 osoba (prva)</button>
+                </div>
+                <button type="submit" class="obav-btn" style="width:100%;">Postavi zahtev u chat</button>
+              </form>
+            </div>
+
+            <input type="file" id="skriveni-fajl-input" hidden>
+            <input type="file" id="skriveni-req-fajl-input" hidden>
+
+            <form class="chat-form" id="poruka-forma">
+              <button type="button" class="plus-fajl-btn" id="plus-fajl-btn" title="Fajlovi i zahtevi" hidden>+</button>
+              <input type="text" id="poruka-input" placeholder="Napiši poruku..." autocomplete="off">
+              <button type="submit">Pošalji</button>
+            </form>
+          </div>
         </div>
       </section>
     </div>
   </main>
 
-  <!-- Prozor za novi razgovor -->
+  <!-- Modal za novi razgovor -->
   <div class="modal" id="novi-modal" hidden>
     <div class="modal-kartica">
       <h2 id="modal-naslov">Novi razgovor</h2>
@@ -238,6 +865,25 @@
       <div class="modal-dugmad">
         <button class="btn btn-secondary" type="button" id="modal-otkazi">Otkaži</button>
         <button class="btn" type="button" id="napravi-grupu" hidden>Napravi grupu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal za članove grupe, dodavanje matchovanih, mute i izlazak -->
+  <div class="modal" id="grupa-modal" hidden>
+    <div class="modal-kartica">
+      <h2 id="grupa-modal-naslov">Podešavanja grupe</h2>
+      <div class="grupa-akcije-red">
+        <button type="button" id="grupa-mute-btn">🔔 Obaveštenja uključena</button>
+        <button type="button" class="opasno" id="grupa-napusti-btn">Napusti grupu</button>
+      </div>
+      <div class="grupa-sekcija-naslov">Članovi u grupi</div>
+      <div class="ljudi-lista" id="grupa-clanovi-lista" style="max-height:150px;"></div>
+      <div class="grupa-sekcija-naslov">Dodaj matchovanog mentora ili studenta</div>
+      <input type="search" id="grupa-dodaj-pretraga" placeholder="Pretraži matchovane...">
+      <div class="ljudi-lista" id="grupa-dodaj-lista" style="max-height:160px;"></div>
+      <div class="modal-dugmad">
+        <button class="btn btn-secondary" type="button" id="grupa-modal-zatvori">Zatvori</button>
       </div>
     </div>
   </div>
