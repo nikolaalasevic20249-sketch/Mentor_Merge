@@ -188,6 +188,10 @@ function SearchApp() {
         return;
       }
 
+      // Uklonjeni (✕ / swipe levo) se čuvaju u bazi (supabase/skriveni.sql)
+      const { data: skriveni, error: greskaSkrivenih } = await db.from("skrivena_stavka").select("stavka_id");
+      if (!greskaSkrivenih) setOdbijeniIds((skriveni || []).map((s) => s.stavka_id));
+
       const { stanje, clanstva, adminTimovi: mojiTimovi } = await ucitajMatchStanje(ja);
       setMatchStanje(stanje);
       setMojaClanstva(clanstva);
@@ -198,7 +202,7 @@ function SearchApp() {
         .from("profil")
         .select("*")
         .neq("id", ja.id)
-        .limit(50);
+        .limit(300);
 
       // Sakrij nepopunjene accountove koji nemaju ni predmete ni školu (nema crtica "—")
       const praviKorisnici = (profiliData || [])
@@ -238,7 +242,7 @@ function SearchApp() {
       const { data: timoviData } = await db
         .from("tim")
         .select("*, tim_clan(status)")
-        .limit(50);
+        .limit(100);
 
       const praviTimovi = (timoviData || [])
         .filter((t) => Boolean((t.predmet || "").trim()) || Boolean((t.skola || "").trim()))
@@ -479,8 +483,13 @@ function SearchApp() {
     }
   }
 
+  // Uklonjeni se pamte u bazi, pa ostaju skriveni i posle osvežavanja
   function odbijOsobu(id) {
     setOdbijeniIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (!user) return;
+    db.from("skrivena_stavka")
+      .upsert({ korisnik_id: user.id, stavka_id: String(id) }, { onConflict: "korisnik_id,stavka_id", ignoreDuplicates: true })
+      .then(({ error }) => error && console.error("Uklonjeni nisu sačuvani:", error.message));
   }
 
   function vratiPojedinacnog(id) {
@@ -489,11 +498,13 @@ function SearchApp() {
       if (sledeci.length === 0) setOdbijeniModalOtvoren(false);
       return sledeci;
     });
+    if (user) db.from("skrivena_stavka").delete().eq("korisnik_id", user.id).eq("stavka_id", String(id)).then(() => {});
   }
 
   function vratiSveOdbijene() {
     setOdbijeniIds([]);
     setOdbijeniModalOtvoren(false);
+    if (user) db.from("skrivena_stavka").delete().eq("korisnik_id", user.id).then(() => {});
   }
 
   async function pridruziSeKodom(e) {
@@ -508,8 +519,18 @@ function SearchApp() {
   }
 
   // ===== SWIPE KARTICE LOGIKA (bez vraćanja prethodnog) =====
+  // Kartice idu nasumičnim redom: svaka stavka dobija slučajan broj pri prvom prikazu
+  // (novi redosled pri svakom otvaranju stranice, a stabilan dok se swipe-uje)
+  const nasumicniRedosled = useRef(new Map());
   const swipeDeck = useMemo(() => {
-    return filtrirano.filter((item) => !swipedIds.includes(item.id));
+    const red = nasumicniRedosled.current;
+    return filtrirano
+      .filter((item) => !swipedIds.includes(item.id))
+      .map((item) => {
+        if (!red.has(item.id)) red.set(item.id, Math.random());
+        return item;
+      })
+      .sort((a, b) => red.get(a.id) - red.get(b.id));
   }, [filtrirano, swipedIds]);
 
   const trenutnaKartica = swipeDeck[0] || null;
@@ -534,7 +555,7 @@ function SearchApp() {
         }
       }, 210);
     },
-    [trenutnaKartica, flyDirection, matchStanje, mojaClanstva, prihvaceniIds, kaoTim, jaSamMentor]
+    [trenutnaKartica, flyDirection, matchStanje, mojaClanstva, prihvaceniIds, kaoTim, jaSamMentor, user]
   );
 
   // Tastatura: Leva strelica = Preskoči, Desna strelica = Poveži se

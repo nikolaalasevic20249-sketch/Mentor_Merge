@@ -38,8 +38,6 @@ const SPOLJNI_NALOZI = [
   { provider: "google", naziv: "Google", opis: "Gmail, Google Meet i Kalendar", boja: "#4285F4" },
   { provider: "azure", naziv: "Microsoft", opis: "Teams i Outlook", boja: "#2F7CD3", scopes: "email" },
   { provider: "github", naziv: "GitHub", opis: "Projekti i kod", boja: "#24292F" },
-  { provider: "discord", naziv: "Discord", opis: "Zajednice i glasovni kanali", boja: "#5865F2" },
-  { provider: "linkedin_oidc", naziv: "LinkedIn", opis: "Profesionalni profil", boja: "#0A66C2" }
 ];
 
 // Aplikacije za video pozive: korisnik u Nalogu sačuva svoj link za sastanak,

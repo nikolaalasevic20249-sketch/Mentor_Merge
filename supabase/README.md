@@ -11,15 +11,17 @@ Svaki fajl se pokreće u Supabase → SQL Editor (ceo fajl odjednom).
 | 4 | `matchovanje.sql` | Timovi, članovi, match zahtevi, obaveštenja |
 | 5 | `predmeti_i_timovi.sql` | Škola / predmeti / cena na profilu, kod tima od 5 znakova |
 | 6 | `match_obostrano.sql` | Lajk u oba smera (student ↔ mentor, tim ↔ mentor) |
+| 7 | `skriveni.sql` | Uklonjeni korisnici i timovi u pretrazi ostaju skriveni (čuva se u bazi) |
+| 8 (opciono) | `test_korisnici.sql` | 50 test korisnika (lozinka `Test1234!`) i 8 timova |
 
 Ako se neki raniji fajl pokrene ponovo, posle njega ponovo pokrenite i sve fajlove koji dolaze iza njega.
 
 ## Povezane aplikacije (Nalog → Povezane aplikacije)
 
-Povezivanje Google, Microsoft (Teams), GitHub, Discord i LinkedIn naloga ne traži SQL, ali traži podešavanje u Supabase-u:
+Povezivanje Google, Microsoft (Teams) i GitHub naloga ne traži SQL, ali traži podešavanje u Supabase-u:
 
 1. **Authentication → Sign In / Providers**: uključite „Allow manual linking“.
-2. Na istoj stranici uključite svaki provajder koji želite (Google, Azure = Microsoft, GitHub, Discord, LinkedIn (OIDC))
+2. Na istoj stranici uključite svaki provajder koji želite (Google, Azure = Microsoft, GitHub)
    i upišite Client ID i Client Secret iz te aplikacije.
    Kao „Callback URL“ u Google/GitHub/... aplikaciji upišite: `https://sefpldmmbqgmeaovahfn.supabase.co/auth/v1/callback`
 3. **Authentication → URL Configuration → Redirect URLs**: dodajte adresu sajta, npr. `http://localhost:3000/**`
