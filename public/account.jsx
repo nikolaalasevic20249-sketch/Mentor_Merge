@@ -1,5 +1,16 @@
 const { useState, useEffect, useRef } = React;
 
+const DOSTUPNI_PREDMETI = [
+  "Matematika 1",
+  "Programiranje 1",
+  "Baze podataka",
+  "React & Web",
+  "Fizika",
+  "Engleski B2",
+  "Analiza",
+  "Algoritmi"
+];
+
 function vremeOdSada(isoDatum) {
   if (!isoDatum) return "upravo sada";
   const sek = Math.max(0, Math.floor((Date.now() - new Date(isoDatum).getTime()) / 1000));
@@ -11,7 +22,6 @@ function vremeOdSada(isoDatum) {
   return `pre ${Math.floor(sati / 24)} dana`;
 }
 
-// Šalje sliku u Supabase Storage (bucket "profili") i vraća javni link
 async function uploadSliku(file, userId, folder) {
   const ekstenzija = (file.name.split(".").pop() || "jpg").toLowerCase();
   const putanja = `${userId}/${folder}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ekstenzija}`;
@@ -25,7 +35,6 @@ async function uploadSliku(file, userId, folder) {
   return db.storage.from("profili").getPublicUrl(putanja).data.publicUrl;
 }
 
-// Pomoćna funkcija za parsiranje paragrafa iz JSON stringa ili običnog teksta
 function parsirajParagrafe(vrednost, podrazumevano = []) {
   if (!vrednost) return podrazumevano;
   try {
@@ -40,8 +49,14 @@ function AccountApp() {
   const [user, setUser] = useState(undefined);
   const [editMode, setEditMode] = useState(false);
   const [cuvanjeUToku, setCuvanjeUToku] = useState(false);
+
+  // Podaci profila (uključujući polja za pretragu/filtere)
   const [ime, setIme] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [skola, setSkola] = useState("");
+  const [predmeti, setPredmeti] = useState([]);
+  const [cenaPoSatu, setCenaPoSatu] = useState("");
+  const [slobodanOdmah, setSlobodanOdmah] = useState(true);
   const [paragrafi, setParagrafi] = useState([
     "Zdravo! Ovde možeš da napišeš ukratko čime se baviš, koje projekte voliš i kakvu saradnju tražiš."
   ]);
@@ -57,7 +72,8 @@ function AccountApp() {
   const [prikaziKreiranjeTima, setPrikaziKreiranjeTima] = useState(false);
   const [noviTimForm, setNoviTimForm] = useState({
     naziv: "",
-    predmet: "",
+    predmet: "Programiranje 1",
+    skola: "",
     vidljivost: "Public",
     opis: ""
   });
@@ -70,9 +86,7 @@ function AccountApp() {
     setTimSlike(Array.isArray(timObj.slike) ? timObj.slike : []);
   }
 
-  // Učitaj tim korisnika (proverava da li je admin ili član)
   async function ucitajStatusTima(userId) {
-    // 1. Proveri da li je korisnik ADMIN nekog tima
     const { data: adminTimovi } = await db
       .from("tim")
       .select("*")
@@ -86,7 +100,6 @@ function AccountApp() {
       return;
     }
 
-    // 2. Proveri da li je korisnik ČLAN nekog tima
     const { data: clanstvo } = await db
       .from("tim_clan")
       .select("tim_id")
@@ -108,7 +121,6 @@ function AccountApp() {
       }
     }
 
-    // 3. Korisnik nema tim
     setStatusTima("nema");
     setMojTim(null);
     setTimParagrafi([]);
@@ -124,7 +136,6 @@ function AccountApp() {
     if (data) setClanoviTima(data);
   }
 
-  // 1. UČITAVANJE PODATAKA IZ TABELA "profil" I "tim" PRI OTVARANJU STRANICE
   useEffect(() => {
     (async () => {
       const { data: { user: u } } = await db.auth.getUser();
@@ -135,19 +146,20 @@ function AccountApp() {
         await sacuvajKorisnikaUBazi(u);
       }
 
-      const { data: profilPodaci, error } = await db
+      const { data: profilPodaci } = await db
         .from("profil")
         .select("*")
         .eq("id", u.id)
         .single();
 
-      if (error) {
-        console.error("Greška pri učitavanju profila iz baze:", error.message);
-      }
-
       if (profilPodaci) {
         setIme(profilPodaci.ime || u.user_metadata?.ime || u.email.split("@")[0]);
         if (profilPodaci.avatar_url) setAvatarUrl(profilPodaci.avatar_url);
+        setSkola(profilPodaci.skola || "");
+        setPredmeti(Array.isArray(profilPodaci.predmeti) ? profilPodaci.predmeti : []);
+        setCenaPoSatu(profilPodaci.cena_po_satu !== null && profilPodaci.cena_po_satu !== undefined ? String(profilPodaci.cena_po_satu) : "");
+        setSlobodanOdmah(profilPodaci.slobodan_odmah !== false);
+
         if (profilPodaci.opis) {
           setParagrafi(parsirajParagrafe(profilPodaci.opis, paragrafi));
         }
@@ -177,7 +189,12 @@ function AccountApp() {
 
   const jeMentor = (user.user_metadata?.uloga || "").toLowerCase() === "mentor";
 
-  // Upload avatara profila
+  function togglePredmet(predmet) {
+    setPredmeti((prev) =>
+      prev.includes(predmet) ? prev.filter((p) => p !== predmet) : [...prev, predmet]
+    );
+  }
+
   async function promeniAvatar(e) {
     const file = e.target.files[0];
     e.target.value = "";
@@ -189,11 +206,10 @@ function AccountApp() {
     }
   }
 
-  // Upload slika u galeriju profila
   async function dodajSlike(e) {
     const fajlovi = Array.from(e.target.files);
     e.target.value = "";
-    if (fajlovi.length === 0) return;
+    if (!fajlovi.length) return;
     try {
       const noveSlike = await Promise.all(fajlovi.map((f) => uploadSliku(f, user.id, "galerija")));
       setSlike((stare) => [...stare, ...noveSlike]);
@@ -202,11 +218,10 @@ function AccountApp() {
     }
   }
 
-  // Upload slika u galeriju TIMA
   async function dodajTimSlike(e) {
     const fajlovi = Array.from(e.target.files);
     e.target.value = "";
-    if (fajlovi.length === 0) return;
+    if (!fajlovi.length) return;
     try {
       const noveSlike = await Promise.all(fajlovi.map((f) => uploadSliku(f, user.id, "tim_galerija")));
       setTimSlike((stare) => [...stare, ...noveSlike]);
@@ -215,11 +230,11 @@ function AccountApp() {
     }
   }
 
-  // 2. ČUVANJE SVIH IZMENA PROFILA U TABELU "profil"
   async function sacuvajSve() {
     setCuvanjeUToku(true);
     const cistoIme = ime.trim() || user.email.split("@")[0];
     const cistiParagrafi = paragrafi.map((p) => p.trim()).filter(Boolean);
+    const parsedCena = cenaPoSatu.trim() !== "" && !isNaN(Number(cenaPoSatu)) ? Number(cenaPoSatu) : null;
 
     const { data: { user: azuriran } } = await db.auth.updateUser({
       data: { ime: cistoIme }
@@ -234,14 +249,16 @@ function AccountApp() {
         ime: cistoIme,
         opis: JSON.stringify(cistiParagrafi),
         avatar_url: avatarUrl || null,
-        slike: slike
+        slike: slike,
+        skola: skola.trim(),
+        predmeti: predmeti,
+        cena_po_satu: jeMentor ? parsedCena : null,
+        slobodan_odmah: slobodanOdmah
       })
       .eq("id", user.id);
 
     setCuvanjeUToku(false);
-
     if (error) {
-      console.error("Greška pri čuvanju u tabelu profil:", error.message);
       alert("Greška pri čuvanju: " + error.message);
       return;
     }
@@ -251,23 +268,25 @@ function AccountApp() {
     setEditMode(false);
   }
 
-  // 3. KREIRANJE NOVOG TIMA (korisnik postaje admin)
   async function kreirajNoviTim(e) {
     e.preventDefault();
     if (!noviTimForm.naziv.trim()) return alert("Unesi naziv tima!");
 
     setCuvanjeUToku(true);
     const pocetniParagrafi = noviTimForm.opis.trim() ? [noviTimForm.opis.trim()] : [];
+    const generisaniKod = "#TIM-" + Math.floor(10 + Math.random() * 89);
 
     const { error } = await db
       .from("tim")
       .insert({
         admin_id: user.id,
         naziv: noviTimForm.naziv.trim(),
-        predmet: noviTimForm.predmet.trim() || "Opšte",
+        predmet: noviTimForm.predmet.trim() || "Programiranje 1",
+        skola: noviTimForm.skola.trim() || skola.trim(),
         vidljivost: noviTimForm.vidljivost,
         opis: JSON.stringify(pocetniParagrafi),
-        slike: []
+        slike: [],
+        kod: generisaniKod
       });
 
     setCuvanjeUToku(false);
@@ -277,11 +296,10 @@ function AccountApp() {
     }
 
     setPrikaziKreiranjeTima(false);
-    setNoviTimForm({ naziv: "", predmet: "", vidljivost: "Public", opis: "" });
+    setNoviTimForm({ naziv: "", predmet: "Programiranje 1", skola: "", vidljivost: "Public", opis: "" });
     await ucitajStatusTima(user.id);
   }
 
-  // 4. ADMIN ČUVA POSTAVKE, PARAGRAFE I SLIKE TIMA U DASHBOARDU
   async function sacuvajPostavkeTima() {
     if (!mojTim) return;
     setCuvanjeUToku(true);
@@ -292,6 +310,7 @@ function AccountApp() {
       .update({
         naziv: mojTim.naziv,
         predmet: mojTim.predmet,
+        skola: mojTim.skola || "",
         vidljivost: mojTim.vidljivost,
         opis: JSON.stringify(cistiTimParagrafi),
         slike: timSlike
@@ -303,18 +322,16 @@ function AccountApp() {
       alert("Greška pri čuvanju postavki tima: " + error.message);
     } else {
       setTimParagrafi(cistiTimParagrafi);
-      alert("Postavke, paragrafi i slike tima su sačuvani!");
+      alert("Postavke tima su sačuvane!");
     }
   }
 
-  // Admin briše tim
   async function obrisiTim() {
     if (!mojTim || !confirm("Da li sigurno želiš da obrišeš ovaj tim?")) return;
     const { error } = await db.from("tim").delete().eq("tim_id", mojTim.tim_id);
     if (!error) await ucitajStatusTima(user.id);
   }
 
-  // Član napušta tim
   async function napustiTim() {
     if (!mojTim || !confirm("Da li želiš da napustiš tim?")) return;
     const { error } = await db
@@ -361,9 +378,12 @@ function AccountApp() {
             <div className="account-identity">
               <div className="identity-badges" style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
                 <span className="greeting-pill">{jeMentor ? "Mentor" : "Student"}</span>
-                <span className="status-pill"><span className="status-dot"></span>Trenutno aktivan</span>
+                <span className="status-pill">
+                  <span className="status-dot" style={{ background: slobodanOdmah ? "#10b981" : "#f59e0b" }}></span>
+                  {slobodanOdmah ? "Slobodan odmah" : "Trenutno zauzet"}
+                </span>
 
-                {/* DUGME ZA TIM PORED STATUSA AKTIVNOSTI */}
+                {/* STATUS TIMA PORED STATUSA AKTIVNOSTI */}
                 {statusTima === "admin" && mojTim && (
                   <button
                     type="button"
@@ -421,6 +441,83 @@ function AccountApp() {
 
           <div className="info-row"><span className="info-label">Email</span><span className="info-value">{user.email}</span></div>
           <div className="info-row"><span className="info-label">ID korisnika</span><span className="info-value">{user.id}</span></div>
+
+          {/* DETALJI ZA PRETRAGU I FILTERE (Škola, Predmeti, Cena, Dostupnost) */}
+          {editMode ? (
+            <div style={{ marginTop: "14px", borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "14px" }}>
+              <label className="field-label">Škola ili fakultet</label>
+              <input
+                type="text"
+                className="bubble-input"
+                placeholder="npr. FON Beograd, ETF Beograd, Matematička gimnazija..."
+                value={skola}
+                onChange={(e) => setSkola(e.target.value)}
+              />
+
+              <label className="field-label">Predmeti / Lekcije (klikni za izbor)</label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+                {DOSTUPNI_PREDMETI.map((p) => {
+                  const aktivan = predmeti.includes(p);
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      className="tag-pill"
+                      onClick={() => togglePredmet(p)}
+                      style={{
+                        cursor: "pointer",
+                        background: aktivan ? "rgba(16, 185, 129, 0.3)" : undefined,
+                        border: aktivan ? "1px solid #34d399" : undefined
+                      }}
+                    >
+                      {aktivan ? `✓ ${p}` : `+ ${p}`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {jeMentor && (
+                <>
+                  <label className="field-label">Prosečna cena časa (RSD / h)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="50"
+                    className="bubble-input"
+                    placeholder="npr. 1500"
+                    value={cenaPoSatu}
+                    onChange={(e) => setCenaPoSatu(e.target.value)}
+                  />
+                </>
+              )}
+
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={slobodanOdmah}
+                  onChange={(e) => setSlobodanOdmah(e.target.checked)}
+                />
+                <span>Slobodan odmah za nove časove / saradnju</span>
+              </label>
+            </div>
+          ) : (
+            <div>
+              <div className="info-row">
+                <span className="info-label">Škola / Fakultet</span>
+                <span className="info-value">{skola || "Nije uneto"}</span>
+              </div>
+              <div className="info-row">
+                <span className="info-label">Predmeti</span>
+                <span className="info-value">{predmeti.length > 0 ? predmeti.join(", ") : "Nije izabrano"}</span>
+              </div>
+              {jeMentor && (
+                <div className="info-row">
+                  <span className="info-label">Cena po satu</span>
+                  <span className="info-value">{cenaPoSatu ? `${cenaPoSatu} RSD / h` : "Po dogovoru"}</span>
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* 2. Paragrafi i slike PROFILA */}
@@ -483,14 +580,13 @@ function AccountApp() {
           </div>
         </section>
 
-        {/* 3. DASHBOARD / PREGLED TIMA (sa paragrafima i slikama za tim) */}
+        {/* 3. DASHBOARD / PREGLED TIMA */}
         <section className="bubble-card" id="tim" ref={timSekcijaRef}>
-          {/* OPCIJA A: ADMIN TIMA (Dashboard sa postavkama, paragrafima i slikama) */}
           {statusTima === "admin" && mojTim && (
             <div>
               <div className="bubble-card-header">
                 <h2>Dashboard tima: {mojTim.naziv}</h2>
-                <span className="greeting-pill">Admin tima</span>
+                <span className="greeting-pill">Admin • Kod: {mojTim.kod || "#TIM"}</span>
               </div>
 
               <label className="field-label">Naziv tima</label>
@@ -501,12 +597,24 @@ function AccountApp() {
                 onChange={(e) => setMojTim({ ...mojTim, naziv: e.target.value })}
               />
 
-              <label className="field-label">Predmet</label>
+              <label className="field-label">Glavni predmet tima</label>
+              <select
+                className="bubble-input"
+                value={mojTim.predmet || "Programiranje 1"}
+                onChange={(e) => setMojTim({ ...mojTim, predmet: e.target.value })}
+              >
+                {DOSTUPNI_PREDMETI.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+
+              <label className="field-label">Škola / Fakultet tima</label>
               <input
                 type="text"
                 className="bubble-input"
-                value={mojTim.predmet || ""}
-                onChange={(e) => setMojTim({ ...mojTim, predmet: e.target.value })}
+                placeholder="npr. FON Beograd"
+                value={mojTim.skola || ""}
+                onChange={(e) => setMojTim({ ...mojTim, skola: e.target.value })}
               />
 
               <label className="field-label">Vidljivost</label>
@@ -516,10 +624,9 @@ function AccountApp() {
                 onChange={(e) => setMojTim({ ...mojTim, vidljivost: e.target.value })}
               >
                 <option value="Public">Public (vidljivo svima u pretrazi)</option>
-                <option value="Private">Private (samo sa kodom)</option>
+                <option value="Private">Private (ulazak samo sa kodom {mojTim.kod})</option>
               </select>
 
-              {/* Paragrafi tima */}
               <div className="bubble-card-header" style={{ marginTop: "16px" }}>
                 <h3>Opis i projekti tima (paragrafe)</h3>
                 <button type="button" className="tag-pill" onClick={() => setTimParagrafi([...timParagrafi, ""])}>
@@ -533,7 +640,6 @@ function AccountApp() {
                   <div key={idx} className="edit-paragraph-row">
                     <textarea
                       className="bubble-input bubble-textarea"
-                      placeholder="Napiši nešto o timu, projektu ili ciljevima..."
                       value={tekst}
                       onChange={(e) => {
                         const kopija = [...timParagrafi];
@@ -552,7 +658,6 @@ function AccountApp() {
                 ))}
               </div>
 
-              {/* Slike i radovi tima */}
               <div className="gallery-header">
                 <h3>Slike i radovi tima</h3>
                 <label className="tag-pill">
@@ -595,7 +700,6 @@ function AccountApp() {
             </div>
           )}
 
-          {/* OPCIJA B: ČLAN TIMA (Samo pregled paragrafa, slika i informacija) */}
           {statusTima === "clan" && mojTim && (
             <div>
               <div className="bubble-card-header">
@@ -604,6 +708,7 @@ function AccountApp() {
               </div>
               <div className="info-row"><span className="info-label">Naziv tima</span><span className="info-value">{mojTim.naziv}</span></div>
               <div className="info-row"><span className="info-label">Predmet</span><span className="info-value">{mojTim.predmet}</span></div>
+              <div className="info-row"><span className="info-label">Škola / Fakultet</span><span className="info-value">{mojTim.skola || "—"}</span></div>
               <div className="info-row"><span className="info-label">Vidljivost</span><span className="info-value">{mojTim.vidljivost}</span></div>
 
               <div className="bubble-card-header" style={{ marginTop: "16px" }}>
@@ -645,7 +750,6 @@ function AccountApp() {
             </div>
           )}
 
-          {/* OPCIJA C: NEMA TIM (Pretraga ili kreiranje novog tima) */}
           {statusTima === "nema" && (
             <div>
               <div className="bubble-card-header">
@@ -678,12 +782,23 @@ function AccountApp() {
                   />
 
                   <label className="field-label">Predmet / Oblast</label>
+                  <select
+                    className="bubble-input"
+                    value={noviTimForm.predmet}
+                    onChange={(e) => setNoviTimForm({ ...noviTimForm, predmet: e.target.value })}
+                  >
+                    {DOSTUPNI_PREDMETI.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+
+                  <label className="field-label">Škola / Fakultet tima</label>
                   <input
                     type="text"
                     className="bubble-input"
-                    placeholder="npr. Programiranje, Matematika..."
-                    value={noviTimForm.predmet}
-                    onChange={(e) => setNoviTimForm({ ...noviTimForm, predmet: e.target.value })}
+                    placeholder="npr. FON Beograd"
+                    value={noviTimForm.skola}
+                    onChange={(e) => setNoviTimForm({ ...noviTimForm, skola: e.target.value })}
                   />
 
                   <label className="field-label">Vidljivost</label>
@@ -699,7 +814,7 @@ function AccountApp() {
                   <label className="field-label">Početni opis tima</label>
                   <textarea
                     className="bubble-input bubble-textarea"
-                    placeholder="Opiši ukratko cilj vašeg tima (kasnije možeš dodati još paragrafa i slika)..."
+                    placeholder="Opiši ukratko cilj vašeg tima..."
                     value={noviTimForm.opis}
                     onChange={(e) => setNoviTimForm({ ...noviTimForm, opis: e.target.value })}
                   />
