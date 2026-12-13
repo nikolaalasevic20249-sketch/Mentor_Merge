@@ -693,45 +693,6 @@
       color: #FCA5A5;
     }
 
-    /* Plutajuća donja navigacija (ista kao na početnoj) */
-    .bottom-nav {
-      position: fixed;
-      left: 50%;
-      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-      transform: translateX(-50%);
-      width: min(92vw, 440px);
-      height: 70px;
-      padding: 8px;
-      border-radius: 26px;
-      background: rgba(20, 24, 38, 0.94);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      align-items: center;
-      gap: 6px;
-      z-index: 900;
-      box-sizing: border-box;
-    }
-    .bottom-nav a {
-      height: 100%;
-      border-radius: 17px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #9CA3AF;
-      text-decoration: none;
-      border: 1.5px solid transparent;
-    }
-    .bottom-nav a svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .bottom-nav a[aria-current="page"] {
-      background: rgba(0, 229, 153, 0.13);
-      border-color: rgba(0, 229, 153, 0.55);
-      color: #00E599;
-    }
-
     /* ---------- Telefon ---------- */
     @media (max-width: 768px) {
       .inbox-page main { padding: 0; }

@@ -196,22 +196,26 @@ select.search-input { cursor: pointer; }
 .info-label { color: var(--text-secondary); }
 .info-value { text-align: right; word-break: break-all; font-weight: 700; }
 
-/* Donja navigacija */
+/* Donja navigacija: ista na svakoj stranici (jedino mesto gde je definisana) */
 .bottom-nav {
-  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-  width: min(88vw, 680px); height: 68px; display: flex; gap: 8px; padding: 8px;
-  background: rgba(21, 27, 38, 0.92); backdrop-filter: blur(12px);
-  border: 1.5px solid var(--border-card); border-radius: var(--radius-card);
-  box-shadow: 0 14px 32px rgba(4, 6, 36, 0.55); z-index: 40;
+  position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(92vw, 440px); height: 70px; padding: 8px; box-sizing: border-box;
+  display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; gap: 6px;
+  border-radius: 26px; background: rgba(20, 24, 38, 0.94);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48); z-index: 900;
 }
 .bottom-nav a {
-  flex: 1; display: flex; justify-content: center; align-items: center;
-  border-radius: var(--radius-btn); border: 1px solid transparent; transition: 0.2s;
+  height: 100%; border-radius: 17px; display: flex; align-items: center; justify-content: center;
+  color: #9CA3AF; text-decoration: none; border: 1.5px solid transparent; -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 .bottom-nav a:hover { background: var(--bg-secondary-hover); }
-.bottom-nav a[aria-current="page"] { background: var(--accent-soft); border-color: rgba(0, 229, 153, 0.35); }
-.bottom-nav a[aria-current="page"] svg { stroke: var(--accent); }
-.bottom-nav svg { width: 24px; height: 24px; fill: none; stroke: var(--text-secondary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bottom-nav a:active { transform: scale(0.94); }
+.bottom-nav a[aria-current="page"], .bottom-nav a.active {
+  background: rgba(0, 229, 153, 0.13); border-color: rgba(0, 229, 153, 0.55); color: #00E599;
+}
+.bottom-nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (max-width: 640px) {
   main { width: 92vw; }
