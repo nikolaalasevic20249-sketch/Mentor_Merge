@@ -1,7 +1,5 @@
 const { useState, useEffect, useRef } = React;
 
-// SVI_PREDMETI i SVE_SKOLE dolaze iz opcije.js (iste liste kao u signup formi i pretrazi)
-
 function vremeOdSada(isoDatum) {
   if (!isoDatum) return "upravo sada";
   const sek = Math.max(0, Math.floor((Date.now() - new Date(isoDatum).getTime()) / 1000));
@@ -11,6 +9,24 @@ function vremeOdSada(isoDatum) {
   const sati = Math.floor(min / 60);
   if (sati < 24) return `pre ${sati} h`;
   return `pre ${Math.floor(sati / 24)} dana`;
+}
+
+function inicijali(ime) {
+  return (ime || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((d) => d[0].toUpperCase())
+    .join("") || "?";
+}
+
+function generisi6DigitKod() {
+  const karakteri = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let rez = "";
+  for (let i = 0; i < 6; i++) {
+    rez += karakteri[Math.floor(Math.random() * karakteri.length)];
+  }
+  return rez;
 }
 
 async function uploadSliku(file, userId, folder) {
@@ -37,12 +53,8 @@ function parsirajParagrafe(vrednost, podrazumevano = []) {
 }
 
 // ===== POVEZANE APLIKACIJE =====
-// Spoljni nalozi (Google, Microsoft/Teams, GitHub...) se povezuju preko Supabase Auth (linkIdentity),
-// a linkovi za video pozive (Meet, Teams, Zoom) se čuvaju u user_metadata.pozivi.
-// Liste SPOLJNI_NALOZI i APLIKACIJE_ZA_POZIV su u opcije.js.
-const KLJUC_POVEZIVANJA = "mm_povezivanje"; // koji provajder se povezuje (preživi odlazak na Google, GitHub...)
+const KLJUC_POVEZIVANJA = "mm_povezivanje";
 
-// Logotipi aplikacija (SVG), po nazivu provajdera iz SPOLJNI_NALOZI
 const IKONE_NALOGA = {
   google: (
     <svg viewBox="0 0 48 48">
@@ -80,10 +92,10 @@ const IKONE_NALOGA = {
 function porukaGreskePovezivanja(greska, naziv) {
   const tekst = `${greska?.code || ""} ${greska?.message || ""}`;
   if (/manual.?linking/i.test(tekst)) {
-    return "Povezivanje naloga nije uključeno u Supabase-u: Authentication → Sign In / Providers → „Allow manual linking“.";
+    return "Povezivanje naloga nije uključeno u Supabase-u: Authentication -> Sign In / Providers -> Allow manual linking.";
   }
   if (/provider is not enabled|unsupported provider/i.test(tekst)) {
-    return `${naziv} još nije podešen u Supabase-u (Authentication → Sign In / Providers → ${naziv}).`;
+    return `${naziv} još nije podešen u Supabase-u (Authentication -> Sign In / Providers -> ${naziv}).`;
   }
   if (/identity_already_exists|already linked/i.test(tekst)) {
     return `Ovaj ${naziv} nalog je već povezan sa drugim MentorMatch nalogom.`;
@@ -101,9 +113,9 @@ function opisIdentiteta(identitet) {
 }
 
 function PovezaneAplikacije({ user }) {
-  const [identiteti, setIdentiteti] = useState(null); // null = učitava se
-  const [radi, setRadi] = useState("");               // provajder koji se upravo povezuje ili odvezuje
-  const [poruka, setPoruka] = useState(null);         // { tekst, greska }
+  const [identiteti, setIdentiteti] = useState(null);
+  const [radi, setRadi] = useState("");
+  const [poruka, setPoruka] = useState(null);
   const [pozivi, setPozivi] = useState(() => {
     const sacuvano = user.user_metadata?.pozivi || {};
     return Object.fromEntries(
@@ -129,15 +141,14 @@ function PovezaneAplikacije({ user }) {
     (async () => {
       const lista = await ucitajIdentitete();
 
-      // Povratak sa stranice provajdera posle povezivanja
       const provider = sessionStorage.getItem(KLJUC_POVEZIVANJA);
       sessionStorage.removeItem(KLJUC_POVEZIVANJA);
       const naziv = SPOLJNI_NALOZI.find((n) => n.provider === provider)?.naziv || "Spoljni nalog";
-      const greska = window.GRESKA_POVEZIVANJA; // account.html je skloni iz adrese pre nego što je Supabase vidi
+      const greska = window.GRESKA_POVEZIVANJA;
       if (greska) {
         setPoruka({ tekst: porukaGreskePovezivanja({ code: greska.kod, message: greska.opis }, naziv), greska: true });
       } else if (provider && lista.some((i) => i.provider === provider)) {
-        setPoruka({ tekst: `✓ ${naziv} je povezan sa tvojim nalogom.`, greska: false });
+        setPoruka({ tekst: `${naziv} je povezan sa tvojim nalogom.`, greska: false });
       }
 
       if (provider || greska || location.hash === "#aplikacije") {
@@ -152,10 +163,8 @@ function PovezaneAplikacije({ user }) {
     sessionStorage.setItem(KLJUC_POVEZIVANJA, n.provider);
     const { error } = await db.auth.linkIdentity({
       provider: n.provider,
-      // Bez # u adresi: Supabase dodaje svoje podatke posle #
       options: { redirectTo: location.origin + location.pathname, ...(n.scopes ? { scopes: n.scopes } : {}) }
     });
-    // Ako je uspelo, pregledač već prelazi na stranicu provajdera
     if (error) {
       sessionStorage.removeItem(KLJUC_POVEZIVANJA);
       setRadi("");
@@ -192,7 +201,7 @@ function PovezaneAplikacije({ user }) {
     if (error) return setPoruka({ tekst: "Linkovi nisu sačuvani: " + error.message, greska: true });
 
     setPozivi(Object.fromEntries(APLIKACIJE_ZA_POZIV.map((a) => [a.id, cisti[a.id] || ""])));
-    setPoruka({ tekst: "✓ Linkovi za pozive su sačuvani. U Inboxu ih šalješ dugmetom 📹.", greska: false });
+    setPoruka({ tekst: "Linkovi za pozive su sačuvani. U Inboxu ih šalješ dugmetom za poziv.", greska: false });
   }
 
   return (
@@ -217,17 +226,17 @@ function PovezaneAplikacije({ user }) {
               <div className="app-logo" aria-hidden="true">{IKONE_NALOGA[n.provider] || n.naziv[0]}</div>
               <div className="app-info">
                 <strong>{n.naziv}</strong>
-                <span>{identitet ? `✓ Povezano${opis ? ` • ${opis}` : ""}` : n.opis}</span>
+                <span>{identitet ? `Povezano${opis ? ` - ${opis}` : ""}` : n.opis}</span>
               </div>
               {identiteti === null ? (
-                <span className="app-status">…</span>
+                <span className="app-status">...</span>
               ) : identitet ? (
                 <button type="button" className="remove-item-btn" disabled={!!radi} onClick={() => odvezi(identitet, n)}>
-                  {radi === n.provider ? "…" : "Prekini vezu"}
+                  {radi === n.provider ? "..." : "Prekini vezu"}
                 </button>
               ) : (
                 <button type="button" className="btn app-btn" disabled={!!radi} onClick={() => povezi(n)}>
-                  {radi === n.provider ? "Otvaram…" : "Poveži"}
+                  {radi === n.provider ? "Otvaram..." : "Poveži"}
                 </button>
               )}
             </div>
@@ -237,7 +246,7 @@ function PovezaneAplikacije({ user }) {
 
       <h3 className="app-podnaslov">Linkovi za video pozive</h3>
       <p className="subtitle">
-        Sačuvaj svoj stalni link za sastanak. U Inboxu ga dugmetom 📹 šalješ u razgovor sa mentorom, studentom ili timom.
+        Sačuvaj svoj stalni link za sastanak. U Inboxu ga šalješ u razgovor sa mentorom, studentom ili timom.
       </p>
       <form onSubmit={sacuvajPozive}>
         {APLIKACIJE_ZA_POZIV.map((a) => (
@@ -253,28 +262,765 @@ function PovezaneAplikacije({ user }) {
                 onChange={(e) => setPozivi({ ...pozivi, [a.id]: e.target.value })}
               />
               <a className="tag-pill" href={a.novi} target="_blank" rel="noopener noreferrer" title={`Napravi novi ${a.naziv} sastanak`}>
-                Napravi ↗
+                Napravi
               </a>
             </div>
           </div>
         ))}
         <button type="submit" className="btn" disabled={cuvaPozive}>
-          {cuvaPozive ? "Čuvanje…" : "Sačuvaj linkove"}
+          {cuvaPozive ? "Čuvanje..." : "Sačuvaj linkove"}
         </button>
       </form>
     </section>
   );
 }
 
+// ===== ACCOUNT TIMA (Samo za učenike) =====
+function AccountTima({
+  user,
+  skolaKorisnika,
+  statusTima,
+  mojTim,
+  setMojTim,
+  timParagrafi,
+  setTimParagrafi,
+  timSlike,
+  setTimSlike,
+  clanoviTima,
+  cuvanjeUToku,
+  onNazadNaLicni,
+  onOsveziTim,
+  onSacuvajPostavkeTima,
+  onObrisiTim,
+  onNapustiTim,
+  onUpravljajClanom
+}) {
+  const [prikaziKreiranjeTima, setPrikaziKreiranjeTima] = useState(false);
+  const [kodTima, setKodTima] = useState("");
+  const [kopiranKod, setKopiranKod] = useState(false);
+  const [noviTimAvatar, setNoviTimAvatar] = useState("");
+  const [noviTimForm, setNoviTimForm] = useState({
+    naziv: "",
+    predmet: SVI_PREDMETI[0] || "Programiranje 1",
+    skola: skolaKorisnika || "",
+    vidljivost: "Public",
+    opis: ""
+  });
+  const [kreiraSe, setKreiraSe] = useState(false);
+
+  const primljeniClanovi = clanoviTima.filter((c) => c.status === "clan");
+  const zahteviZaUlazak = clanoviTima.filter((c) => c.status === "ceka");
+  const jeDeoTima = (statusTima === "admin" || statusTima === "clan") && Boolean(mojTim);
+
+  function kopirajKod(kod) {
+    if (!kod) return;
+    navigator.clipboard?.writeText(kod);
+    setKopiranKod(true);
+    setTimeout(() => setKopiranKod(false), 1800);
+  }
+
+  async function promeniTimAvatar(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file || !mojTim) return;
+    try {
+      const url = await uploadSliku(file, user.id, "tim_avatar");
+      setMojTim({ ...mojTim, avatar_url: url });
+    } catch (err) {
+      alert("Greška pri slanju profilne slike tima: " + err.message);
+    }
+  }
+
+  async function promeniNoviTimAvatar(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const url = await uploadSliku(file, user.id, "tim_avatar");
+      setNoviTimAvatar(url);
+    } catch (err) {
+      alert("Greška pri slanju profilne slike tima: " + err.message);
+    }
+  }
+
+  async function dodajTimSlike(e) {
+    const fajlovi = Array.from(e.target.files);
+    e.target.value = "";
+    if (!fajlovi.length) return;
+    try {
+      const noveSlike = await Promise.all(fajlovi.map((f) => uploadSliku(f, user.id, "tim_galerija")));
+      setTimSlike((stare) => [...stare, ...noveSlike]);
+    } catch (err) {
+      alert("Greška pri slanju slika tima: " + err.message);
+    }
+  }
+
+  async function kreirajNoviTim(e) {
+    e.preventDefault();
+    if (!noviTimForm.naziv.trim()) return alert("Unesi naziv tima.");
+    if (!noviTimForm.predmet.trim()) return alert("Izaberi jedan privremeni predmet za tim.");
+
+    setKreiraSe(true);
+    const pocetniParagrafi = noviTimForm.opis.trim() ? [noviTimForm.opis.trim()] : [];
+    const kod6 = generisi6DigitKod();
+    const izabraniPredmet = noviTimForm.predmet.trim();
+
+    const { error } = await db.rpc("napravi_tim", {
+      p_naziv: noviTimForm.naziv.trim(),
+      p_predmet: izabraniPredmet,
+      p_opis: JSON.stringify(pocetniParagrafi),
+      p_privatan: noviTimForm.vidljivost === "Private",
+      p_skola: noviTimForm.skola.trim() || skolaKorisnika || null
+    });
+
+    if (error) {
+      setKreiraSe(false);
+      alert("Greška pri kreiranju tima: " + error.message);
+      return;
+    }
+
+    const { data: kreirani } = await db
+      .from("tim")
+      .select("tim_id")
+      .eq("admin_id", user.id)
+      .order("tim_id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (kreirani?.tim_id) {
+      const dodatno = { kod_tima: kod6, predmet: izabraniPredmet };
+      if (noviTimAvatar) dodatno.avatar_url = noviTimAvatar;
+      await db.from("tim").update(dodatno).eq("tim_id", kreirani.tim_id);
+    }
+
+    // Sinhronizujemo privremeni predmet tima na profil člana radi search filtera
+    await db.from("profil").update({ predmeti: [izabraniPredmet] }).eq("id", user.id);
+
+    setKreiraSe(false);
+    setPrikaziKreiranjeTima(false);
+    setNoviTimAvatar("");
+    setNoviTimForm({
+      naziv: "",
+      predmet: SVI_PREDMETI[0] || "Programiranje 1",
+      skola: skolaKorisnika || "",
+      vidljivost: "Public",
+      opis: ""
+    });
+    await onOsveziTim();
+  }
+
+  async function udjiKodom(e) {
+    e.preventDefault();
+    const kod = kodTima.trim().toUpperCase();
+    if (kod.length < 5) return alert("Unesi validan kod tima.");
+    setKreiraSe(true);
+    const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_kod: kod });
+    setKreiraSe(false);
+    if (error) return alert(error.message);
+    setKodTima("");
+    await onOsveziTim();
+  }
+
+  return (
+    <div>
+      <div className="home-header">
+        <div>
+          <h1>Account tima</h1>
+          <p className="subtitle" style={{ margin: "4px 0 0" }}>
+            {statusTima === "admin"
+              ? "Upravljaš podešavanjima, privremenim predmetom, kodom i članovima svog tima."
+              : statusTima === "clan"
+              ? "Pregled informacija i članova tima."
+              : "Pridruži se postojećem timu ili napravi svoj."}
+          </p>
+        </div>
+        <button type="button" className="btn btn-bubble-soft" onClick={onNazadNaLicni}>
+          Nazad na moj nalog
+        </button>
+      </div>
+
+      <div className="account-scroll-stack">
+        {/* SLUCAJ 1: ADMIN TIMA */}
+        {statusTima === "admin" && mojTim && (
+          <>
+            <section className="bubble-card team-hero-card">
+              <div className="account-hero-top">
+                <div className="account-avatar-wrap">
+                  {mojTim.avatar_url ? (
+                    <img className="acc-avatar-img" src={mojTim.avatar_url} alt={mojTim.naziv} />
+                  ) : (
+                    <div className="avatar-circle large">
+                      <span className="team-avatar-initials">{inicijali(mojTim.naziv)}</span>
+                    </div>
+                  )}
+                  <label className="avatar-upload-badge">
+                    <input type="file" accept="image/*" hidden onChange={promeniTimAvatar} />
+                    <span>+ Slika</span>
+                  </label>
+                </div>
+
+                <div className="account-identity">
+                  <div className="identity-badges">
+                    <span className="greeting-pill">Admin tima</span>
+                    <span className="status-pill">
+                      <span className="status-dot"></span>
+                      {mojTim.vidljivost === "Private" ? "Private tim" : "Public tim"}
+                    </span>
+                    {mojTim.predmet && (
+                      <span className="featured-subject-pill">Privremeni predmet: {mojTim.predmet}</span>
+                    )}
+                  </div>
+                  <h2>{mojTim.naziv}</h2>
+                  <p className="last-seen-text">
+                    {primljeniClanovi.length} {primljeniClanovi.length === 1 ? "član" : "članova"}
+                    {mojTim.skola ? ` - ${mojTim.skola}` : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="team-code-banner">
+                <div>
+                  <span className="info-label" style={{ display: "block", marginBottom: "2px" }}>
+                    Specifičan 6-cifreni kod tima
+                  </span>
+                  <span className="team-code-digits">{mojTim.kod_tima || "------"}</span>
+                </div>
+                <button
+                  type="button"
+                  className="tag-pill"
+                  onClick={() => kopirajKod(mojTim.kod_tima)}
+                >
+                  {kopiranKod ? "Kod kopiran" : "Kopiraj kod"}
+                </button>
+              </div>
+
+              <label className="field-label">Ime tima</label>
+              <input
+                type="text"
+                className="bubble-input"
+                value={mojTim.naziv || ""}
+                onChange={(e) => setMojTim({ ...mojTim, naziv: e.target.value })}
+              />
+
+              <label className="field-label">Privremeni predmet tima (samo 1 predmet - povezan sa Search filterom)</label>
+              <div className="subject-single-picker">
+                {[...new Set([...(mojTim.predmet ? [mojTim.predmet] : []), ...SVI_PREDMETI])].map((p) => {
+                  const aktivan = mojTim.predmet === p;
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`subject-chip-btn ${aktivan ? "selected" : ""}`}
+                      onClick={() => setMojTim({ ...mojTim, predmet: p })}
+                    >
+                      {p}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <label className="field-label">Škola / Fakultet tima</label>
+              <input
+                type="text"
+                className="bubble-input"
+                placeholder="npr. FON Beograd"
+                value={mojTim.skola || ""}
+                onChange={(e) => setMojTim({ ...mojTim, skola: e.target.value })}
+              />
+
+              <label className="field-label">Vidljivost tima</label>
+              <div className="team-visibility-grid">
+                <button
+                  type="button"
+                  className={`visibility-option-card ${(mojTim.vidljivost || "Public") === "Public" ? "active" : ""}`}
+                  onClick={() => setMojTim({ ...mojTim, vidljivost: "Public" })}
+                >
+                  <strong>Public</strong>
+                  <span>Vidljiv svima na pretrazi, studenti mogu poslati zahtev ili ući kodom.</span>
+                </button>
+                <button
+                  type="button"
+                  className={`visibility-option-card ${mojTim.vidljivost === "Private" ? "active" : ""}`}
+                  onClick={() => setMojTim({ ...mojTim, vidljivost: "Private" })}
+                >
+                  <strong>Private</strong>
+                  <span>Skriven od slobodnog ulaza, ulazi se isključivo sa 6-cifrenim kodom.</span>
+                </button>
+              </div>
+            </section>
+
+            <section className="bubble-card">
+              <div className="bubble-card-header">
+                <h2>Opis i ciljevi tima</h2>
+                <button type="button" className="tag-pill" onClick={() => setTimParagrafi([...timParagrafi, ""])}>
+                  + Dodaj paragraf
+                </button>
+              </div>
+
+              <div className="paragraphs-list">
+                {timParagrafi.length === 0 && <p className="subtitle">Nema dodatih paragrafa za tim.</p>}
+                {timParagrafi.map((tekst, idx) => (
+                  <div key={idx} className="edit-paragraph-row">
+                    <textarea
+                      className="bubble-input bubble-textarea"
+                      value={tekst}
+                      onChange={(e) => {
+                        const kopija = [...timParagrafi];
+                        kopija[idx] = e.target.value;
+                        setTimParagrafi(kopija);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="remove-item-btn"
+                      onClick={() => setTimParagrafi(timParagrafi.filter((_, i) => i !== idx))}
+                    >
+                      Obriši
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="gallery-header">
+                <h3>Slike i materijali tima</h3>
+                <label className="tag-pill">
+                  <input type="file" accept="image/*" multiple hidden onChange={dodajTimSlike} />
+                  <span>+ Dodaj slike</span>
+                </label>
+              </div>
+
+              <div className="account-gallery">
+                {timSlike.length === 0 && <p className="subtitle">Nema postavljenih slika tima.</p>}
+                {timSlike.map((src, idx) => (
+                  <div key={idx} className="gallery-item">
+                    <img src={src} alt="" />
+                    <button
+                      type="button"
+                      className="gallery-del-btn"
+                      onClick={() => setTimSlike(timSlike.filter((_, i) => i !== idx))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {jeDeoTima && (
+              <section className="bubble-card">
+                <div className="bubble-card-header">
+                  <h2>Članovi tima ({primljeniClanovi.length})</h2>
+                  <span className="mini-hint">Klikni na člana da otvoriš njegov profil</span>
+                </div>
+
+                <div className="team-members-grid">
+                  {primljeniClanovi.map((c) => (
+                    <div key={c.korisnik_id} className="team-member-card">
+                      <a href={`profile.html?id=${encodeURIComponent(c.korisnik_id)}`} className="team-member-link">
+                        <div className="team-member-avatar">
+                          {c.avatar_url ? <img src={c.avatar_url} alt="" /> : inicijali(c.ime)}
+                        </div>
+                        <div className="team-member-meta">
+                          <strong>{c.ime}</strong>
+                          <span>{c.korisnik_id === mojTim.admin_id ? "Admin tima" : "Član tima"}</span>
+                        </div>
+                      </a>
+                      {c.korisnik_id !== user.id && (
+                        <button
+                          type="button"
+                          className="remove-item-btn"
+                          onClick={() => onUpravljajClanom("ukloni_clana", c.korisnik_id)}
+                        >
+                          Izbaci
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {zahteviZaUlazak.length > 0 && (
+                  <div style={{ marginTop: "20px" }}>
+                    <h3>Zahtevi za ulazak ({zahteviZaUlazak.length})</h3>
+                    <div className="team-members-grid">
+                      {zahteviZaUlazak.map((c) => (
+                        <div key={c.korisnik_id} className="team-member-card">
+                          <a href={`profile.html?id=${encodeURIComponent(c.korisnik_id)}`} className="team-member-link">
+                            <div className="team-member-avatar">
+                              {c.avatar_url ? <img src={c.avatar_url} alt="" /> : inicijali(c.ime)}
+                            </div>
+                            <div className="team-member-meta">
+                              <strong>{c.ime}</strong>
+                              <span>Čeka odobrenje</span>
+                            </div>
+                          </a>
+                          <div style={{ display: "flex", gap: "6px" }}>
+                            <button
+                              type="button"
+                              className="tag-pill"
+                              onClick={() => onUpravljajClanom("odobri_clana", c.korisnik_id)}
+                            >
+                              Odobri
+                            </button>
+                            <button
+                              type="button"
+                              className="remove-item-btn"
+                              onClick={() => onUpravljajClanom("ukloni_clana", c.korisnik_id)}
+                            >
+                              Odbij
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className="bubble-card">
+              <div className="account-actions-row">
+                <button type="button" className="remove-item-btn" onClick={onObrisiTim}>
+                  Obriši tim
+                </button>
+                <button type="button" className="btn" onClick={onSacuvajPostavkeTima} disabled={cuvanjeUToku}>
+                  {cuvanjeUToku ? "Čuvanje..." : "Sačuvaj postavke tima"}
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* SLUCAJ 2: NORMALAN ČLAN TIMA */}
+        {statusTima === "clan" && mojTim && (
+          <>
+            <section className="bubble-card team-hero-card">
+              <div className="account-hero-top">
+                <div className="account-avatar-wrap">
+                  {mojTim.avatar_url ? (
+                    <img className="acc-avatar-img" src={mojTim.avatar_url} alt={mojTim.naziv} />
+                  ) : (
+                    <div className="avatar-circle large">
+                      <span className="team-avatar-initials">{inicijali(mojTim.naziv)}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="account-identity">
+                  <div className="identity-badges">
+                    <span className="greeting-pill">Član tima (Samo pregled)</span>
+                    <span className="status-pill">
+                      <span className="status-dot"></span>
+                      {mojTim.vidljivost === "Private" ? "Private tim" : "Public tim"}
+                    </span>
+                    {mojTim.predmet && (
+                      <span className="featured-subject-pill">Privremeni predmet: {mojTim.predmet}</span>
+                    )}
+                  </div>
+                  <h2>{mojTim.naziv}</h2>
+                  <p className="last-seen-text">
+                    {primljeniClanovi.length} {primljeniClanovi.length === 1 ? "član" : "članova"}
+                    {mojTim.skola ? ` - ${mojTim.skola}` : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="team-code-banner">
+                <div>
+                  <span className="info-label" style={{ display: "block", marginBottom: "2px" }}>
+                    Kod tima
+                  </span>
+                  <span className="team-code-digits">{mojTim.kod_tima || "------"}</span>
+                </div>
+                <button
+                  type="button"
+                  className="tag-pill"
+                  onClick={() => kopirajKod(mojTim.kod_tima)}
+                >
+                  {kopiranKod ? "Kod kopiran" : "Kopiraj kod"}
+                </button>
+              </div>
+
+              <div className="info-row">
+                <span className="info-label">Privremeni predmet</span>
+                <span className="info-value">{mojTim.predmet || "Nije izabran"}</span>
+              </div>
+              <div className="info-row">
+                <span className="info-label">Škola / Fakultet</span>
+                <span className="info-value">{mojTim.skola || "Nije uneto"}</span>
+              </div>
+              <div className="info-row">
+                <span className="info-label">Vidljivost</span>
+                <span className="info-value">{mojTim.vidljivost || "Public"}</span>
+              </div>
+            </section>
+
+            <section className="bubble-card">
+              <div className="bubble-card-header">
+                <h2>Opis i projekti tima</h2>
+              </div>
+              <div className="paragraphs-list">
+                {timParagrafi.length === 0 ? (
+                  <p className="subtitle">Nema dodatog opisa tima.</p>
+                ) : (
+                  timParagrafi.map((tekst, idx) => (
+                    <p key={idx} className="profile-paragraph">{tekst}</p>
+                  ))
+                )}
+              </div>
+
+              <div className="gallery-header">
+                <h3>Slike i radovi tima</h3>
+              </div>
+              <div className="account-gallery">
+                {timSlike.length === 0 && <p className="subtitle">Nema postavljenih slika tima.</p>}
+                {timSlike.map((src, idx) => (
+                  <div key={idx} className="gallery-item">
+                    <img src={src} alt="" />
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {jeDeoTima && (
+              <section className="bubble-card">
+                <div className="bubble-card-header">
+                  <h2>Članovi tima ({primljeniClanovi.length})</h2>
+                  <span className="mini-hint">Klikni na člana da pogledaš njegov nalog</span>
+                </div>
+
+                <div className="team-members-grid">
+                  {primljeniClanovi.map((c) => (
+                    <div key={c.korisnik_id} className="team-member-card">
+                      <a href={`profile.html?id=${encodeURIComponent(c.korisnik_id)}`} className="team-member-link">
+                        <div className="team-member-avatar">
+                          {c.avatar_url ? <img src={c.avatar_url} alt="" /> : inicijali(c.ime)}
+                        </div>
+                        <div className="team-member-meta">
+                          <strong>{c.ime}</strong>
+                          <span>{c.korisnik_id === mojTim.admin_id ? "Admin tima" : "Član tima"}</span>
+                        </div>
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className="bubble-card">
+              <div className="account-actions-row">
+                <button type="button" className="remove-item-btn" onClick={onNapustiTim}>
+                  Napusti tim
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* SLUCAJ 3: ČEKA ODOBRENJE ZA ULAZAK */}
+        {statusTima === "ceka" && mojTim && (
+          <section className="bubble-card team-hero-card">
+            <div className="bubble-card-header">
+              <h2>Tim: {mojTim.naziv}</h2>
+              <span className="status-pill">Čeka odobrenje admina</span>
+            </div>
+            <p className="subtitle" style={{ marginBottom: "16px" }}>
+              Poslao si zahtev za ulazak u tim. Čim te admin prihvati, otključaće ti se sve informacije i lista članova tima.
+            </p>
+            <button type="button" className="remove-item-btn" onClick={onNapustiTim}>
+              Povuci zahtev
+            </button>
+          </section>
+        )}
+
+        {/* SLUCAJ 4: NIJE U TIMU */}
+        {statusTima === "nema" && (
+          <>
+            {!prikaziKreiranjeTima ? (
+              <section className="bubble-card team-hero-card">
+                <div className="bubble-card-header">
+                  <h2>Trenutno nisi u timu</h2>
+                  <span className="mini-hint">Izaberi kako želiš da se povežeš</span>
+                </div>
+
+                <form onSubmit={udjiKodom} style={{ marginTop: "8px" }}>
+                  <label className="field-label">Imaš 6-cifreni kod privatnog ili javnog tima?</label>
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                    <input
+                      type="text"
+                      className="bubble-input code-input-6digit"
+                      style={{ flex: 1, minWidth: "180px" }}
+                      placeholder="XXXXXX"
+                      maxLength={6}
+                      value={kodTima}
+                      onChange={(e) => setKodTima(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())}
+                    />
+                    <button type="submit" className="btn" style={{ marginBottom: 0 }} disabled={kreiraSe || kodTima.trim().length < 5}>
+                      {kreiraSe ? "Slanje..." : "Uđi sa kodom"}
+                    </button>
+                  </div>
+                </form>
+
+                <div className="team-empty-choice-grid">
+                  <div className="team-choice-card">
+                    <div>
+                      <h3>Pronađi tim u pretrazi</h3>
+                      <p>Pregledaj javne timove po predmetu i školi i pošalji zahtev za pridruživanje.</p>
+                    </div>
+                    <a href="search.html" className="btn btn-bubble-soft" style={{ marginBottom: 0, textAlign: "center" }}>
+                      Otvori Search
+                    </a>
+                  </div>
+
+                  <div className="team-choice-card">
+                    <div>
+                      <h3>Napravi svoj tim</h3>
+                      <p>Postani admin, izaberi 1 privremeni predmet, postavi profilnu sliku i podeli 6-cifreni kod sa ekipom.</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ marginBottom: 0 }}
+                      onClick={() => setPrikaziKreiranjeTima(true)}
+                    >
+                      Napravi svoj tim
+                    </button>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className="bubble-card team-hero-card">
+                <div className="bubble-card-header">
+                  <h2>Kreiranje novog tima</h2>
+                  <button
+                    type="button"
+                    className="tag-pill"
+                    onClick={() => setPrikaziKreiranjeTima(false)}
+                  >
+                    Otkaži
+                  </button>
+                </div>
+
+                <form onSubmit={kreirajNoviTim}>
+                  <div className="account-hero-top">
+                    <div className="account-avatar-wrap">
+                      {noviTimAvatar ? (
+                        <img className="acc-avatar-img" src={noviTimAvatar} alt="Profilna tima" />
+                      ) : (
+                        <div className="avatar-circle large">
+                          <span className="team-avatar-initials">
+                            {noviTimForm.naziv.trim() ? inicijali(noviTimForm.naziv) : "TIM"}
+                          </span>
+                        </div>
+                      )}
+                      <label className="avatar-upload-badge">
+                        <input type="file" accept="image/*" hidden onChange={promeniNoviTimAvatar} />
+                        <span>+ Profilna</span>
+                      </label>
+                    </div>
+
+                    <div className="account-identity">
+                      <span className="greeting-pill">Novi tim</span>
+                      <p className="subtitle" style={{ margin: "8px 0 0" }}>
+                        Tim dobija jedinstveni 6-cifreni kod odmah po kreiranju i vezuje se za jedan privremeni predmet.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="field-label">Ime tima *</label>
+                  <input
+                    type="text"
+                    className="bubble-input"
+                    required
+                    placeholder="npr. Algos Ekipa"
+                    value={noviTimForm.naziv}
+                    onChange={(e) => setNoviTimForm({ ...noviTimForm, naziv: e.target.value })}
+                  />
+
+                  <label className="field-label">Privremeni predmet (izaberi 1 predmet - povezan sa Search filterom) *</label>
+                  <div className="subject-single-picker">
+                    {SVI_PREDMETI.map((p) => {
+                      const aktivan = noviTimForm.predmet === p;
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`subject-chip-btn ${aktivan ? "selected" : ""}`}
+                          onClick={() => setNoviTimForm({ ...noviTimForm, predmet: p })}
+                        >
+                          {p}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <label className="field-label">Škola / Fakultet tima</label>
+                  <input
+                    type="text"
+                    className="bubble-input"
+                    placeholder="npr. FON Beograd"
+                    value={noviTimForm.skola}
+                    onChange={(e) => setNoviTimForm({ ...noviTimForm, skola: e.target.value })}
+                  />
+
+                  <label className="field-label">Privatnost tima</label>
+                  <div className="team-visibility-grid">
+                    <button
+                      type="button"
+                      className={`visibility-option-card ${noviTimForm.vidljivost === "Public" ? "active" : ""}`}
+                      onClick={() => setNoviTimForm({ ...noviTimForm, vidljivost: "Public" })}
+                    >
+                      <strong>Public</strong>
+                      <span>Vidljiv u pretrazi, svako može da zatraži ulazak.</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`visibility-option-card ${noviTimForm.vidljivost === "Private" ? "active" : ""}`}
+                      onClick={() => setNoviTimForm({ ...noviTimForm, vidljivost: "Private" })}
+                    >
+                      <strong>Private</strong>
+                      <span>Ulazak moguć isključivo pomoću 6-cifrenog koda tima.</span>
+                    </button>
+                  </div>
+
+                  <label className="field-label">Opis tima</label>
+                  <textarea
+                    className="bubble-input bubble-textarea"
+                    placeholder="Napiši ukratko šta tim uči ili sprema..."
+                    value={noviTimForm.opis}
+                    onChange={(e) => setNoviTimForm({ ...noviTimForm, opis: e.target.value })}
+                  />
+
+                  <div className="account-actions-row" style={{ marginTop: "12px" }}>
+                    <button type="button" className="btn btn-bubble-soft" onClick={() => setPrikaziKreiranjeTima(false)}>
+                      Otkaži
+                    </button>
+                    <button type="submit" className="btn" disabled={kreiraSe}>
+                      {kreiraSe ? "Kreiranje..." : "Kreiraj tim"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AccountApp() {
   const [user, setUser] = useState(undefined);
+  const [aktivniPrikaz, setAktivniPrikaz] = useState(() =>
+    location.hash === "#tim" ? "tim" : "licni"
+  );
   const [editMode, setEditMode] = useState(false);
   const [cuvanjeUToku, setCuvanjeUToku] = useState(false);
 
-  // Podaci profila (uključujući polja za pretragu/filtere)
+  // Podaci ličnog profila
   const [ime, setIme] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [skola, setSkola] = useState("");
+  // Stalni predmeti (koriste se isključivo za mentore)
   const [predmeti, setPredmeti] = useState([]);
   const [cenaPoSatu, setCenaPoSatu] = useState("");
   const [slobodanOdmah, setSlobodanOdmah] = useState(true);
@@ -283,24 +1029,40 @@ function AccountApp() {
   ]);
   const [slike, setSlike] = useState([]);
 
-  // Stanja za tim: "nema" | "admin" | "clan"
+  // Stanja za tim (koriste se isključivo za učenike): "nema" | "admin" | "clan" | "ceka"
   const [statusTima, setStatusTima] = useState("nema");
   const [mojTim, setMojTim] = useState(null);
   const [timParagrafi, setTimParagrafi] = useState([]);
   const [timSlike, setTimSlike] = useState([]);
   const [clanoviTima, setClanoviTima] = useState([]);
 
-  const [prikaziKreiranjeTima, setPrikaziKreiranjeTima] = useState(false);
-  const [kodTima, setKodTima] = useState("");
-  const [noviTimForm, setNoviTimForm] = useState({
-    naziv: "",
-    predmet: "Programiranje 1",
-    skola: "",
-    vidljivost: "Public",
-    opis: ""
-  });
+  const jeMentor = Boolean(user && (user.user_metadata?.uloga || "").toLowerCase() === "mentor");
 
-  const timSekcijaRef = useRef(null);
+  useEffect(() => {
+    function naHashPromenu() {
+      if (location.hash === "#tim" && !jeMentor) {
+        setAktivniPrikaz("tim");
+      } else {
+        setAktivniPrikaz("licni");
+      }
+    }
+    window.addEventListener("hashchange", naHashPromenu);
+    return () => window.removeEventListener("hashchange", naHashPromenu);
+  }, [jeMentor]);
+
+  function otvoriAccountTima() {
+    if (jeMentor) return;
+    setEditMode(false);
+    setAktivniPrikaz("tim");
+    history.replaceState(null, "", "#tim");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function otvoriLicniAccount() {
+    setAktivniPrikaz("licni");
+    history.replaceState(null, "", location.pathname);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function postaviPodatkeTima(timObj) {
     setMojTim(timObj);
@@ -308,8 +1070,23 @@ function AccountApp() {
     setTimSlike(Array.isArray(timObj.slike) ? timObj.slike : []);
   }
 
-  // Učitaj tim korisnika: "admin" | "clan" | "ceka" (traži ulazak) | "nema"
-  // Student je u najviše jednom timu (supabase/predmeti_i_timovi.sql)
+  async function ucitajClanove(timId) {
+    const { data } = await db.from("tim_clan").select("korisnik_id, status").eq("tim_id", timId);
+    const clanovi = data || [];
+    const ids = clanovi.map((c) => c.korisnik_id).filter(Boolean);
+    const { data: profili } = ids.length
+      ? await db.from("profil").select("id, ime, avatar_url").in("id", ids)
+      : { data: [] };
+    const mapaProfila = new Map((profili || []).map((p) => [p.id, p]));
+    setClanoviTima(
+      clanovi.map((c) => ({
+        ...c,
+        ime: mapaProfila.get(c.korisnik_id)?.ime || "Bez imena",
+        avatar_url: mapaProfila.get(c.korisnik_id)?.avatar_url || ""
+      }))
+    );
+  }
+
   async function ucitajStatusTima(userId) {
     const { data: clanstvo } = await db
       .from("tim_clan")
@@ -333,20 +1110,17 @@ function AccountApp() {
 
     setStatusTima(timPodaci.admin_id === userId ? "admin" : clanstvo.status === "ceka" ? "ceka" : "clan");
     postaviPodatkeTima(timPodaci);
-    if (clanstvo.status === "clan") await ucitajClanove(timPodaci.tim_id);
-    else setClanoviTima([]);
-  }
 
-  // Članovi i zahtevi za ulazak, sa imenima iz tabele "profil"
-  async function ucitajClanove(timId) {
-    const { data } = await db.from("tim_clan").select("korisnik_id, status").eq("tim_id", timId);
-    const clanovi = data || [];
-    const ids = clanovi.map((c) => c.korisnik_id).filter(Boolean);
-    const { data: profili } = ids.length
-      ? await db.from("profil").select("id, ime").in("id", ids)
-      : { data: [] };
-    const imena = new Map((profili || []).map((p) => [p.id, p.ime]));
-    setClanoviTima(clanovi.map((c) => ({ ...c, ime: imena.get(c.korisnik_id) || "Bez imena" })));
+    // Ako je učenik prihvaćeni član tima, održavamo sinhronizovan privremeni predmet tima u njegovom profilu radi pretrage
+    if (clanstvo.status === "clan" && timPodaci.predmet) {
+      await db.from("profil").update({ predmeti: [timPodaci.predmet] }).eq("id", userId);
+    }
+
+    if (clanstvo.status === "clan") {
+      await ucitajClanove(timPodaci.tim_id);
+    } else {
+      setClanoviTima([]);
+    }
   }
 
   useEffect(() => {
@@ -354,6 +1128,12 @@ function AccountApp() {
       const { data: { user: u } } = await db.auth.getUser();
       setUser(u || null);
       if (!u) return;
+
+      const korisnikJeMentor = (u.user_metadata?.uloga || "").toLowerCase() === "mentor";
+      if (korisnikJeMentor && location.hash === "#tim") {
+        setAktivniPrikaz("licni");
+        history.replaceState(null, "", location.pathname);
+      }
 
       if (typeof sacuvajKorisnikaUBazi === "function") {
         await sacuvajKorisnikaUBazi(u);
@@ -369,8 +1149,12 @@ function AccountApp() {
         setIme(profilPodaci.ime || u.user_metadata?.ime || u.email.split("@")[0]);
         if (profilPodaci.avatar_url) setAvatarUrl(profilPodaci.avatar_url);
         setSkola(profilPodaci.skola || "");
-        setPredmeti(Array.isArray(profilPodaci.predmeti) ? profilPodaci.predmeti : []);
-        setCenaPoSatu(profilPodaci.cena_po_satu !== null && profilPodaci.cena_po_satu !== undefined ? String(profilPodaci.cena_po_satu) : "");
+        setPredmeti(korisnikJeMentor && Array.isArray(profilPodaci.predmeti) ? profilPodaci.predmeti : []);
+        setCenaPoSatu(
+          profilPodaci.cena_po_satu !== null && profilPodaci.cena_po_satu !== undefined
+            ? String(profilPodaci.cena_po_satu)
+            : ""
+        );
         setSlobodanOdmah(profilPodaci.slobodan_odmah !== false);
 
         if (profilPodaci.opis) {
@@ -383,7 +1167,10 @@ function AccountApp() {
         setIme(u.user_metadata?.ime || u.email.split("@")[0]);
       }
 
-      await ucitajStatusTima(u.id);
+      // Timovi se učitavaju isključivo za učenike
+      if (!korisnikJeMentor) {
+        await ucitajStatusTima(u.id);
+      }
     })();
   }, []);
 
@@ -400,9 +1187,8 @@ function AccountApp() {
     );
   }
 
-  const jeMentor = (user.user_metadata?.uloga || "").toLowerCase() === "mentor";
-
   function togglePredmet(predmet) {
+    if (!jeMentor) return;
     setPredmeti((prev) =>
       prev.includes(predmet) ? prev.filter((p) => p !== predmet) : [...prev, predmet]
     );
@@ -431,18 +1217,6 @@ function AccountApp() {
     }
   }
 
-  async function dodajTimSlike(e) {
-    const fajlovi = Array.from(e.target.files);
-    e.target.value = "";
-    if (!fajlovi.length) return;
-    try {
-      const noveSlike = await Promise.all(fajlovi.map((f) => uploadSliku(f, user.id, "tim_galerija")));
-      setTimSlike((stare) => [...stare, ...noveSlike]);
-    } catch (err) {
-      alert("Greška pri slanju slika tima: " + err.message);
-    }
-  }
-
   async function sacuvajSve() {
     setCuvanjeUToku(true);
     const cistoIme = ime.trim() || user.email.split("@")[0];
@@ -456,18 +1230,24 @@ function AccountApp() {
       await sacuvajKorisnikaUBazi(azuriran, cistoIme);
     }
 
+    const azuriranjeProfila = {
+      ime: cistoIme,
+      opis: JSON.stringify(cistiParagrafi),
+      avatar_url: avatarUrl || null,
+      slike: slike,
+      skola: skola.trim(),
+      cena_po_satu: jeMentor ? parsedCena : null,
+      slobodan_odmah: slobodanOdmah
+    };
+
+    // Stalni predmeti se čuvaju isključivo mentoru (za search filter)
+    if (jeMentor) {
+      azuriranjeProfila.predmeti = predmeti;
+    }
+
     const { error } = await db
       .from("profil")
-      .update({
-        ime: cistoIme,
-        opis: JSON.stringify(cistiParagrafi),
-        avatar_url: avatarUrl || null,
-        slike: slike,
-        skola: skola.trim(),
-        predmeti: predmeti,
-        cena_po_satu: jeMentor ? parsedCena : null,
-        slobodan_odmah: slobodanOdmah
-      })
+      .update(azuriranjeProfila)
       .eq("id", user.id);
 
     setCuvanjeUToku(false);
@@ -481,108 +1261,135 @@ function AccountApp() {
     setEditMode(false);
   }
 
-  async function kreirajNoviTim(e) {
-    e.preventDefault();
-    if (!noviTimForm.naziv.trim()) return alert("Unesi naziv tima!");
-
-    setCuvanjeUToku(true);
-    const pocetniParagrafi = noviTimForm.opis.trim() ? [noviTimForm.opis.trim()] : [];
-
-    // Baza pravi tim, upisuje admina kao člana i dodeljuje kod od 5 znakova
-    const { error } = await db.rpc("napravi_tim", {
-      p_naziv: noviTimForm.naziv.trim(),
-      p_predmet: noviTimForm.predmet.trim() || null,
-      p_opis: JSON.stringify(pocetniParagrafi),
-      p_privatan: noviTimForm.vidljivost === "Private",
-      p_skola: noviTimForm.skola.trim() || skola.trim() || null
-    });
-
-    setCuvanjeUToku(false);
-    if (error) {
-      alert("Greška pri kreiranju tima: " + error.message);
-      return;
-    }
-
-    setPrikaziKreiranjeTima(false);
-    setNoviTimForm({ naziv: "", predmet: "Programiranje 1", skola: "", vidljivost: "Public", opis: "" });
-    await ucitajStatusTima(user.id);
-  }
-
   async function sacuvajPostavkeTima() {
-    if (!mojTim) return;
+    if (!mojTim || jeMentor) return;
     setCuvanjeUToku(true);
     const cistiTimParagrafi = timParagrafi.map((p) => p.trim()).filter(Boolean);
+    const privremeniPredmet = (mojTim.predmet || "").trim() || null;
 
     const { error } = await db.rpc("sacuvaj_tim", {
       p_tim: mojTim.tim_id,
       p_naziv: mojTim.naziv || "",
-      p_predmet: mojTim.predmet || null,
+      p_predmet: privremeniPredmet,
       p_vidljivost: mojTim.vidljivost || "Public",
       p_opis: JSON.stringify(cistiTimParagrafi),
       p_slike: timSlike,
       p_skola: mojTim.skola || null
     });
 
+    if (!error) {
+      await db
+        .from("tim")
+        .update({
+          avatar_url: mojTim.avatar_url || null,
+          predmet: privremeniPredmet
+        })
+        .eq("tim_id", mojTim.tim_id);
+
+      // Sinhronizujemo privremeni predmet na sve prihvaćene članove tima radi filtera u pretrazi
+      const aktivniClanoviIds = clanoviTima
+        .filter((c) => c.status === "clan")
+        .map((c) => c.korisnik_id);
+      if (aktivniClanoviIds.length > 0) {
+        await db
+          .from("profil")
+          .update({ predmeti: privremeniPredmet ? [privremeniPredmet] : [] })
+          .in("id", aktivniClanoviIds);
+      }
+    }
+
     setCuvanjeUToku(false);
     if (error) {
       alert("Greška pri čuvanju postavki tima: " + error.message);
     } else {
       setTimParagrafi(cistiTimParagrafi);
-      alert("Postavke tima su sačuvane!");
+      alert("Postavke tima su sačuvane.");
     }
   }
 
   async function obrisiTim() {
-    if (!mojTim || !confirm("Da li sigurno želiš da obrišeš ovaj tim?")) return;
+    if (!mojTim || jeMentor || !confirm("Da li sigurno želiš da obrišeš ovaj tim?")) return;
+    const clanoviIds = clanoviTima.map((c) => c.korisnik_id);
     const { error } = await db.rpc("obrisi_tim", { p_tim: mojTim.tim_id });
     if (error) return alert(error.message);
+
+    // Brišemo privremeni predmet tima sa profila bivših članova
+    if (clanoviIds.length > 0) {
+      await db.from("profil").update({ predmeti: [] }).in("id", clanoviIds);
+    }
     await ucitajStatusTima(user.id);
   }
 
-  // Član napušta tim (ili student povlači zahtev za ulazak)
   async function napustiTim() {
-    const pitanje = statusTima === "ceka" ? "Da li želiš da povučeš zahtev za ulazak?" : "Da li želiš da napustiš tim?";
-    if (!mojTim || !confirm(pitanje)) return;
+    if (!mojTim || jeMentor) return;
+    const pitanje =
+      statusTima === "ceka"
+        ? "Da li želiš da povučeš zahtev za ulazak?"
+        : "Da li želiš da napustiš tim?";
+    if (!confirm(pitanje)) return;
     const { error } = await db.rpc("napusti_tim", { p_tim: mojTim.tim_id });
     if (error) return alert(error.message);
+
+    await db.from("profil").update({ predmeti: [] }).eq("id", user.id);
     await ucitajStatusTima(user.id);
   }
 
-  // Ulazak u tim kodom (javni ili privatni); admin tima zatim odobrava
-  async function udjiKodom(e) {
-    e.preventDefault();
-    const kod = kodTima.trim().toUpperCase();
-    if (!kod) return;
-    setCuvanjeUToku(true);
-    const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_kod: kod });
-    setCuvanjeUToku(false);
-    if (error) return alert(error.message);
-    setKodTima("");
-    await ucitajStatusTima(user.id);
-  }
-
-  // Admin: odobri / odbij zahtev ili izbaci člana
   async function upravljajClanom(fn, studentId) {
-    if (fn === "ukloni_clana" && !confirm("Da li sigurno?")) return;
+    if (jeMentor) return;
+    if (fn === "ukloni_clana" && !confirm("Da li sigurno želiš da ukloniš ovog člana?")) return;
     const { error } = await db.rpc(fn, { p_tim: mojTim.tim_id, p_student: studentId });
     if (error) return alert(error.message);
+
+    if (fn === "odobri_clana" && mojTim?.predmet) {
+      await db.from("profil").update({ predmeti: [mojTim.predmet] }).eq("id", studentId);
+    } else if (fn === "ukloni_clana") {
+      await db.from("profil").update({ predmeti: [] }).eq("id", studentId);
+    }
+
     await ucitajClanove(mojTim.tim_id);
   }
 
-  const primljeniClanovi = clanoviTima.filter((c) => c.status === "clan");
-  const zahteviZaUlazak = clanoviTima.filter((c) => c.status === "ceka");
-
-  function skrolujDoTima() {
-    timSekcijaRef.current?.scrollIntoView({ behavior: "smooth" });
+  // PRIKAZ 2: ACCOUNT TIMA (Samo za učenike)
+  if (aktivniPrikaz === "tim" && !jeMentor) {
+    return (
+      <AccountTima
+        user={user}
+        skolaKorisnika={skola}
+        statusTima={statusTima}
+        mojTim={mojTim}
+        setMojTim={setMojTim}
+        timParagrafi={timParagrafi}
+        setTimParagrafi={setTimParagrafi}
+        timSlike={timSlike}
+        setTimSlike={setTimSlike}
+        clanoviTima={clanoviTima}
+        cuvanjeUToku={cuvanjeUToku}
+        onNazadNaLicni={otvoriLicniAccount}
+        onOsveziTim={() => ucitajStatusTima(user.id)}
+        onSacuvajPostavkeTima={sacuvajPostavkeTima}
+        onObrisiTim={obrisiTim}
+        onNapustiTim={napustiTim}
+        onUpravljajClanom={upravljajClanom}
+      />
+    );
   }
 
+  // PRIKAZ 1: MOJ LIČNI NALOG
   return (
     <div>
       <div className="home-header">
         <h1>Moj nalog</h1>
-        <button type="button" className="btn btn-bubble-soft" onClick={() => setEditMode(!editMode)}>
-          {editMode ? "Otkaži" : "Uredi profil"}
-        </button>
+        <div className="header-switch-actions">
+          {/* Timovi su vidljivi isključivo učenicima, mentor ih uopšte ne vidi */}
+          {!jeMentor && (
+            <button type="button" className="team-switch-btn" onClick={otvoriAccountTima}>
+              {mojTim ? `Account tima: ${mojTim.naziv}` : "Tim / Napravi tim"}
+            </button>
+          )}
+          <button type="button" className="btn btn-bubble-soft" onClick={() => setEditMode(!editMode)}>
+            {editMode ? "Otkaži" : "Uredi profil"}
+          </button>
+        </div>
       </div>
 
       <div className="account-scroll-stack">
@@ -606,63 +1413,51 @@ function AccountApp() {
             </div>
 
             <div className="account-identity">
-              <div className="identity-badges" style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+              <div className="identity-badges">
                 <span className="greeting-pill">{jeMentor ? "Mentor" : "Student"}</span>
                 <span className="status-pill">
                   <span className="status-dot" style={{ background: slobodanOdmah ? "#10b981" : "#f59e0b" }}></span>
                   {slobodanOdmah ? "Slobodan odmah" : "Trenutno zauzet"}
                 </span>
 
-                {/* STATUS TIMA PORED STATUSA AKTIVNOSTI */}
-                {statusTima === "admin" && mojTim && (
+                {/* Timski bedževi postoje isključivo za učenike */}
+                {!jeMentor && statusTima === "admin" && mojTim && (
                   <button
                     type="button"
                     className="tag-pill"
-                    onClick={skrolujDoTima}
+                    onClick={otvoriAccountTima}
                     style={{ cursor: "pointer", background: "rgba(99, 102, 241, 0.25)", border: "1px solid #818cf8" }}
                   >
-                    👑 Admin tima: {mojTim.naziv}
+                    Admin tima: {mojTim.naziv}
                   </button>
                 )}
 
-                {statusTima === "clan" && mojTim && (
+                {!jeMentor && statusTima === "clan" && mojTim && (
                   <button
                     type="button"
                     className="tag-pill"
-                    onClick={skrolujDoTima}
+                    onClick={otvoriAccountTima}
                     style={{ cursor: "pointer", background: "rgba(16, 185, 129, 0.2)", border: "1px solid #34d399" }}
                   >
-                    👥 U timu: {mojTim.naziv}
+                    U timu: {mojTim.naziv}
                   </button>
                 )}
 
-                {statusTima === "ceka" && mojTim && (
-                  <button type="button" className="tag-pill" onClick={skrolujDoTima} style={{ cursor: "pointer" }}>
-                    ⏳ Čeka odobrenje: {mojTim.naziv}
+                {!jeMentor && statusTima === "ceka" && mojTim && (
+                  <button type="button" className="tag-pill" onClick={otvoriAccountTima} style={{ cursor: "pointer" }}>
+                    Čeka odobrenje: {mojTim.naziv}
                   </button>
                 )}
 
-                {statusTima === "nema" && !jeMentor && (
-                  <>
-                    <a
-                      href="search.html"
-                      className="tag-pill"
-                      style={{ textDecoration: "none", background: "rgba(244, 63, 94, 0.2)", border: "1px solid #fb7185" }}
-                    >
-                      🔍 Nema tim • Nađi tim
-                    </a>
-                    <button
-                      type="button"
-                      className="tag-pill"
-                      onClick={() => {
-                        setPrikaziKreiranjeTima(true);
-                        setTimeout(skrolujDoTima, 100);
-                      }}
-                      style={{ cursor: "pointer" }}
-                    >
-                      + Napravi tim
-                    </button>
-                  </>
+                {!jeMentor && statusTima === "nema" && (
+                  <button
+                    type="button"
+                    className="tag-pill"
+                    onClick={otvoriAccountTima}
+                    style={{ cursor: "pointer" }}
+                  >
+                    + Napravi ili nađi tim
+                  </button>
                 )}
               </div>
 
@@ -678,7 +1473,6 @@ function AccountApp() {
           <div className="info-row"><span className="info-label">Email</span><span className="info-value">{user.email}</span></div>
           <div className="info-row"><span className="info-label">ID korisnika</span><span className="info-value">{user.id}</span></div>
 
-          {/* DETALJI ZA PRETRAGU I FILTERE (Škola, Predmeti, Cena, Dostupnost) */}
           {editMode ? (
             <div style={{ marginTop: "14px", borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "14px" }}>
               <label className="field-label">Škola ili fakultet</label>
@@ -690,30 +1484,31 @@ function AccountApp() {
                 onChange={(e) => setSkola(e.target.value)}
               />
 
-              <label className="field-label">Predmeti / Lekcije (klikni za izbor)</label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
-                {SVI_PREDMETI.map((p) => {
-                  const aktivan = predmeti.includes(p);
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      className="tag-pill"
-                      onClick={() => togglePredmet(p)}
-                      style={{
-                        cursor: "pointer",
-                        background: aktivan ? "rgba(16, 185, 129, 0.3)" : undefined,
-                        border: aktivan ? "1px solid #34d399" : undefined
-                      }}
-                    >
-                      {aktivan ? `✓ ${p}` : `+ ${p}`}
-                    </button>
-                  );
-                })}
-              </div>
-
+              {/* Stalni predmeti se biraju isključivo u nalogu mentora */}
               {jeMentor && (
                 <>
+                  <label className="field-label">Stalni predmeti / Lekcije (povezano sa Search filterom)</label>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+                    {SVI_PREDMETI.map((p) => {
+                      const aktivan = predmeti.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          className="tag-pill"
+                          onClick={() => togglePredmet(p)}
+                          style={{
+                            cursor: "pointer",
+                            background: aktivan ? "rgba(16, 185, 129, 0.3)" : undefined,
+                            border: aktivan ? "1px solid #34d399" : undefined
+                          }}
+                        >
+                          {aktivan ? `Izabrano: ${p}` : `+ ${p}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <label className="field-label">Prosečna cena časa (RSD / h)</label>
                   <input
                     type="number"
@@ -742,15 +1537,19 @@ function AccountApp() {
                 <span className="info-label">Škola / Fakultet</span>
                 <span className="info-value">{skola || "Nije uneto"}</span>
               </div>
-              <div className="info-row">
-                <span className="info-label">Predmeti</span>
-                <span className="info-value">{predmeti.length > 0 ? predmeti.join(", ") : "Nije izabrano"}</span>
-              </div>
+
+              {/* Na ličnom profilu se prikazuju samo stalni predmeti mentora (učenik ima privremeni predmet u timu) */}
               {jeMentor && (
-                <div className="info-row">
-                  <span className="info-label">Cena po satu</span>
-                  <span className="info-value">{cenaPoSatu ? `${cenaPoSatu} RSD / h` : "Po dogovoru"}</span>
-                </div>
+                <>
+                  <div className="info-row">
+                    <span className="info-label">Stalni predmeti</span>
+                    <span className="info-value">{predmeti.length > 0 ? predmeti.join(", ") : "Nije izabrano"}</span>
+                  </div>
+                  <div className="info-row">
+                    <span className="info-label">Cena po satu</span>
+                    <span className="info-value">{cenaPoSatu ? `${cenaPoSatu} RSD / h` : "Po dogovoru"}</span>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -816,347 +1615,10 @@ function AccountApp() {
           </div>
         </section>
 
-        {/* 3. DASHBOARD / PREGLED TIMA */}
-        <section className="bubble-card" id="tim" ref={timSekcijaRef}>
-          {statusTima === "admin" && mojTim && (
-            <div>
-              <div className="bubble-card-header">
-                <h2>Dashboard tima: {mojTim.naziv}</h2>
-                <span className="greeting-pill">Admin • Kod: {mojTim.kod_tima || "—"}</span>
-              </div>
-
-              <label className="field-label">Naziv tima</label>
-              <input
-                type="text"
-                className="bubble-input"
-                value={mojTim.naziv || ""}
-                onChange={(e) => setMojTim({ ...mojTim, naziv: e.target.value })}
-              />
-
-              <label className="field-label">Glavni predmet tima</label>
-              <select
-                className="bubble-input"
-                value={mojTim.predmet || ""}
-                onChange={(e) => setMojTim({ ...mojTim, predmet: e.target.value })}
-              >
-                <option value="">Izaberi predmet</option>
-                {/* stari tim može imati predmet koji nije na listi */}
-                {[...new Set([...(mojTim.predmet ? [mojTim.predmet] : []), ...SVI_PREDMETI])].map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-
-              <label className="field-label">Škola / Fakultet tima</label>
-              <input
-                type="text"
-                className="bubble-input"
-                placeholder="npr. FON Beograd"
-                value={mojTim.skola || ""}
-                onChange={(e) => setMojTim({ ...mojTim, skola: e.target.value })}
-              />
-
-              <label className="field-label">Vidljivost</label>
-              <select
-                className="bubble-input"
-                value={mojTim.vidljivost || "Public"}
-                onChange={(e) => setMojTim({ ...mojTim, vidljivost: e.target.value })}
-              >
-                <option value="Public">Public (vidljivo svima u pretrazi)</option>
-                <option value="Private">Private (ulazak samo sa kodom {mojTim.kod_tima})</option>
-              </select>
-
-              <div className="bubble-card-header" style={{ marginTop: "16px" }}>
-                <h3>Opis i projekti tima (paragrafe)</h3>
-                <button type="button" className="tag-pill" onClick={() => setTimParagrafi([...timParagrafi, ""])}>
-                  + Dodaj paragraf
-                </button>
-              </div>
-
-              <div className="paragraphs-list">
-                {timParagrafi.length === 0 && <p className="subtitle">Nema dodatih paragrafa za tim.</p>}
-                {timParagrafi.map((tekst, idx) => (
-                  <div key={idx} className="edit-paragraph-row">
-                    <textarea
-                      className="bubble-input bubble-textarea"
-                      value={tekst}
-                      onChange={(e) => {
-                        const kopija = [...timParagrafi];
-                        kopija[idx] = e.target.value;
-                        setTimParagrafi(kopija);
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="remove-item-btn"
-                      onClick={() => setTimParagrafi(timParagrafi.filter((_, i) => i !== idx))}
-                    >
-                      Obriši
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="gallery-header">
-                <h3>Slike i radovi tima</h3>
-                <label className="tag-pill">
-                  <input type="file" accept="image/*" multiple hidden onChange={dodajTimSlike} />
-                  <span>+ Dodaj slike</span>
-                </label>
-              </div>
-
-              <div className="account-gallery">
-                {timSlike.length === 0 && <p className="subtitle">Nema postavljenih slika tima.</p>}
-                {timSlike.map((src, idx) => (
-                  <div key={idx} className="gallery-item">
-                    <img src={src} alt="" />
-                    <button
-                      type="button"
-                      className="gallery-del-btn"
-                      onClick={() => setTimSlike(timSlike.filter((_, i) => i !== idx))}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="info-row" style={{ marginTop: "14px" }}>
-                <span className="info-label">Kod tima</span>
-                <span className="info-value"><strong>{mojTim.kod_tima || "—"}</strong></span>
-              </div>
-              <p className="subtitle">
-                Pošalji kod studentima koje želiš u timu.
-                {mojTim.vidljivost === "Private" ? " Privatnom timu se pristupa samo kodom." : ""}
-              </p>
-
-              <h3 style={{ marginTop: "14px" }}>Članovi tima ({primljeniClanovi.length})</h3>
-              {primljeniClanovi.map((c) => (
-                <div key={c.korisnik_id} className="info-row">
-                  <span className="info-label">{c.ime}{c.korisnik_id === user.id ? " (Admin)" : ""}</span>
-                  {c.korisnik_id !== user.id && (
-                    <button type="button" className="remove-item-btn" onClick={() => upravljajClanom("ukloni_clana", c.korisnik_id)}>
-                      Izbaci
-                    </button>
-                  )}
-                </div>
-              ))}
-
-              {zahteviZaUlazak.length > 0 && (
-                <>
-                  <h3 style={{ marginTop: "14px" }}>Zahtevi za ulazak ({zahteviZaUlazak.length})</h3>
-                  {zahteviZaUlazak.map((c) => (
-                    <div key={c.korisnik_id} className="info-row">
-                      <span className="info-label">{c.ime}</span>
-                      <span style={{ display: "flex", gap: "8px" }}>
-                        <button type="button" className="tag-pill" onClick={() => upravljajClanom("odobri_clana", c.korisnik_id)}>
-                          Odobri
-                        </button>
-                        <button type="button" className="remove-item-btn" onClick={() => upravljajClanom("ukloni_clana", c.korisnik_id)}>
-                          Odbij
-                        </button>
-                      </span>
-                    </div>
-                  ))}
-                </>
-              )}
-
-              <div className="account-actions-row" style={{ marginTop: "14px", display: "flex", gap: "10px" }}>
-                <button type="button" className="btn" onClick={sacuvajPostavkeTima} disabled={cuvanjeUToku}>
-                  {cuvanjeUToku ? "Čuvanje..." : "Sačuvaj postavke tima"}
-                </button>
-                <button type="button" className="remove-item-btn" onClick={obrisiTim}>
-                  Obriši tim
-                </button>
-              </div>
-            </div>
-          )}
-
-          {statusTima === "clan" && mojTim && (
-            <div>
-              <div className="bubble-card-header">
-                <h2>Moj tim: {mojTim.naziv}</h2>
-                <span className="mini-hint">Član (samo pregled)</span>
-              </div>
-              <div className="info-row"><span className="info-label">Naziv tima</span><span className="info-value">{mojTim.naziv}</span></div>
-              <div className="info-row"><span className="info-label">Predmet</span><span className="info-value">{mojTim.predmet}</span></div>
-              <div className="info-row"><span className="info-label">Škola / Fakultet</span><span className="info-value">{mojTim.skola || "—"}</span></div>
-              <div className="info-row"><span className="info-label">Vidljivost</span><span className="info-value">{mojTim.vidljivost}</span></div>
-              <div className="info-row"><span className="info-label">Kod tima</span><span className="info-value"><strong>{mojTim.kod_tima || "—"}</strong></span></div>
-
-              <div className="bubble-card-header" style={{ marginTop: "16px" }}>
-                <h3>Opis i projekti tima</h3>
-              </div>
-              <div className="paragraphs-list">
-                {timParagrafi.length === 0 ? (
-                  <p className="subtitle">Nema dodatog opisa tima.</p>
-                ) : (
-                  timParagrafi.map((tekst, idx) => (
-                    <p key={idx} className="profile-paragraph">{tekst}</p>
-                  ))
-                )}
-              </div>
-
-              <div className="gallery-header">
-                <h3>Slike i radovi tima</h3>
-              </div>
-              <div className="account-gallery">
-                {timSlike.length === 0 && <p className="subtitle">Nema postavljenih slika tima.</p>}
-                {timSlike.map((src, idx) => (
-                  <div key={idx} className="gallery-item">
-                    <img src={src} alt="" />
-                  </div>
-                ))}
-              </div>
-
-              <div className="info-row" style={{ marginTop: "14px" }}>
-                <span className="info-label">Članovi ({primljeniClanovi.length})</span>
-                <span className="info-value">
-                  {primljeniClanovi
-                    .map((c) => c.ime + (c.korisnik_id === mojTim.admin_id ? " (Admin)" : ""))
-                    .join(", ")}
-                </span>
-              </div>
-              <div style={{ marginTop: "14px" }}>
-                <button type="button" className="remove-item-btn" onClick={napustiTim}>
-                  Napusti tim
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* OPCIJA D: ČEKA ODOBRENJE ZA ULAZAK */}
-          {statusTima === "ceka" && mojTim && (
-            <div>
-              <div className="bubble-card-header">
-                <h2>Tim: {mojTim.naziv}</h2>
-                <span className="mini-hint">Čeka odobrenje</span>
-              </div>
-              <p className="subtitle" style={{ marginBottom: "14px" }}>
-                Poslao si zahtev za ulazak. Kad te admin primi, ovde ćeš videti ceo tim.
-              </p>
-              <button type="button" className="remove-item-btn" onClick={napustiTim}>
-                Povuci zahtev
-              </button>
-            </div>
-          )}
-
-          {/* OPCIJA C: NEMA TIM (ulazak kodom, pretraga ili kreiranje novog tima) */}
-          {statusTima === "nema" && jeMentor && (
-            <div>
-              <div className="bubble-card-header">
-                <h2>Timovi</h2>
-              </div>
-              <p className="subtitle">
-                Mentori ne ulaze u tim kodom. Tim ti šalje match, a kad ga prihvatiš u inboxu, postaješ mentor tima.
-              </p>
-            </div>
-          )}
-
-          {statusTima === "nema" && !jeMentor && (
-            <div>
-              <div className="bubble-card-header">
-                <h2>Tim</h2>
-                <span className="mini-hint">Nisi član nijednog tima</span>
-              </div>
-
-              {!prikaziKreiranjeTima ? (
-                <div>
-                  <p className="subtitle" style={{ marginBottom: "14px" }}>
-                    Uđi u tim pomoću koda, pronađi javni tim na pretrazi ili napravi svoj tim i postani admin.
-                  </p>
-
-                  <form onSubmit={udjiKodom} style={{ display: "flex", gap: "10px", marginBottom: "14px" }}>
-                    <input
-                      type="text"
-                      className="bubble-input"
-                      style={{ marginBottom: 0, textTransform: "uppercase", letterSpacing: "3px" }}
-                      placeholder="Kod tima (5 znakova)"
-                      maxLength={6}
-                      value={kodTima}
-                      onChange={(e) => setKodTima(e.target.value)}
-                    />
-                    <button type="submit" className="btn" disabled={cuvanjeUToku || !kodTima.trim()}>
-                      Uđi kodom
-                    </button>
-                  </form>
-
-                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                    <a href="search.html" className="btn btn-bubble-soft">Nađi tim na Search-u</a>
-                    <button type="button" className="btn btn-bubble-soft" onClick={() => setPrikaziKreiranjeTima(true)}>
-                      + Napravi novi tim
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={kreirajNoviTim}>
-                  <label className="field-label">Naziv novog tima *</label>
-                  <input
-                    type="text"
-                    className="bubble-input"
-                    required
-                    placeholder="npr. Hakaton Senores"
-                    value={noviTimForm.naziv}
-                    onChange={(e) => setNoviTimForm({ ...noviTimForm, naziv: e.target.value })}
-                  />
-
-                  <label className="field-label">Predmet / Oblast</label>
-                  <select
-                    className="bubble-input"
-                    value={noviTimForm.predmet}
-                    onChange={(e) => setNoviTimForm({ ...noviTimForm, predmet: e.target.value })}
-                  >
-                    <option value="">Izaberi predmet</option>
-                    {SVI_PREDMETI.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-
-                  <label className="field-label">Škola / Fakultet tima</label>
-                  <input
-                    type="text"
-                    className="bubble-input"
-                    placeholder="npr. FON Beograd"
-                    value={noviTimForm.skola}
-                    onChange={(e) => setNoviTimForm({ ...noviTimForm, skola: e.target.value })}
-                  />
-
-                  <label className="field-label">Vidljivost</label>
-                  <select
-                    className="bubble-input"
-                    value={noviTimForm.vidljivost}
-                    onChange={(e) => setNoviTimForm({ ...noviTimForm, vidljivost: e.target.value })}
-                  >
-                    <option value="Public">Public (vidljiv u pretrazi, ulazi se i kodom)</option>
-                    <option value="Private">Private (ulazi se samo kodom)</option>
-                  </select>
-                  <p className="subtitle">Tim automatski dobija kod od 5 znakova koji deliš sa članovima.</p>
-
-                  <label className="field-label">Početni opis tima</label>
-                  <textarea
-                    className="bubble-input bubble-textarea"
-                    placeholder="Opiši ukratko cilj vašeg tima..."
-                    value={noviTimForm.opis}
-                    onChange={(e) => setNoviTimForm({ ...noviTimForm, opis: e.target.value })}
-                  />
-
-                  <div style={{ display: "flex", gap: "10px", marginTop: "12px" }}>
-                    <button type="submit" className="btn" disabled={cuvanjeUToku}>
-                      {cuvanjeUToku ? "Kreiranje..." : "Kreiraj tim"}
-                    </button>
-                    <button type="button" className="btn btn-bubble-soft" onClick={() => setPrikaziKreiranjeTima(false)}>
-                      Otkaži
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* 4. Povezane aplikacije (Google, Microsoft/Teams, GitHub...) i linkovi za video pozive */}
+        {/* 3. Povezane aplikacije */}
         <PovezaneAplikacije user={user} />
 
-        {/* 5. Sačuvaj & Logout */}
+        {/* 4. Sačuvaj & Logout */}
         <section className="bubble-card">
           <div className="account-actions-row">
             {editMode && (
