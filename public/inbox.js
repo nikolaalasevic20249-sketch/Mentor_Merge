@@ -659,8 +659,10 @@ $("poruka-forma").onsubmit = async e => {
   const tekst = input.value.trim();
   if (!tekst) return;
 
+  // Nalepljen samo link za poziv (u privatnom ili grupnom razgovoru) -> poruka o pozivu
+  const a = aktivniId !== OPSTI ? aplikacijaZaLink(tekst) : null;
   input.value = "";
-  if (!(await posaljiTekst(tekst))) input.value = tekst;
+  if (!(await posaljiTekst(a ? porukaZaPoziv(a, tekst) : tekst))) input.value = tekst;
 };
 
 // ---------- Video poziv: Meet / Teams / Zoom ----------
@@ -687,18 +689,17 @@ $("poziv-btn").onclick = async () => {
       b.title = linkovi[a.id];
       b.onclick = async () => {
         zatvoriMeniZaPoziv();
-        await posaljiTekst(`📹 Video poziv (${a.naziv}): ${linkovi[a.id]}`);
+        await posaljiTekst(porukaZaPoziv(a, linkovi[a.id]));
       };
       stavke.push(b);
-    } else {
-      // Nema sačuvanog linka: otvori aplikaciju da napravi sastanak, pa nalepi link u poruku
-      const l = napravi("a", "poziv-stavka sporedno", `Napravi novi ${a.naziv} sastanak ↗`);
-      l.href = a.novi;
-      l.target = "_blank";
-      l.rel = "noopener noreferrer";
-      l.onclick = zatvoriMeniZaPoziv;
-      stavke.push(l);
     }
+    // Novi sastanak: aplikacija se otvara u novom tabu, a ovde se nalepi njen link
+    const l = napravi("a", "poziv-stavka sporedno", `Napravi novi ${a.naziv} sastanak ↗`);
+    l.href = a.novi;
+    l.target = "_blank";
+    l.rel = "noopener noreferrer";
+    l.onclick = () => prikaziUnosLinka(a); // pregledač i dalje otvara link u novom tabu
+    stavke.push(l);
   });
 
   const podesi = napravi("a", "poziv-podesi",
@@ -711,8 +712,52 @@ $("poziv-btn").onclick = async () => {
   $("poziv-btn").setAttribute("aria-expanded", "true");
 };
 
+// Poruka koja drugoj strani javlja da je napravljen poziv, sa linkom
+function porukaZaPoziv(a, link) {
+  return `📹 ${ja.ime || "Korisnik"} je napravio/la ${a.naziv} poziv. Pridruži se: ${link}`;
+}
+
+// Ako je cela poruka samo link za Meet / Teams / Zoom, šalje se kao obaveštenje o pozivu
+function aplikacijaZaLink(tekst) {
+  return APLIKACIJE_ZA_POZIV.find(a => a.obrazac.test(tekst)) || null;
+}
+
+// Posle "Napravi novi sastanak": u meniju se nalepi link iz aplikacije i pošalje u razgovor
+function prikaziUnosLinka(a) {
+  const meni = $("poziv-meni");
+  const forma = napravi("form", "poziv-unos-forma");
+  const input = document.createElement("input");
+  input.type = "url";
+  input.required = true;
+  input.placeholder = a.primer;
+  const greska = napravi("div", "poziv-greska");
+  const posalji = napravi("button", "obav-btn", "Pošalji poziv");
+  posalji.type = "submit";
+  forma.append(input, greska, posalji);
+
+  forma.onsubmit = async e => {
+    e.preventDefault();
+    const link = input.value.trim();
+    if (!a.obrazac.test(link)) {
+      greska.textContent = `To nije ${a.naziv} link. Primer: ${a.primer}`;
+      return;
+    }
+    posalji.disabled = true;
+    if (await posaljiTekst(porukaZaPoziv(a, link))) zatvoriMeniZaPoziv();
+    else posalji.disabled = false;
+  };
+
+  meni.replaceChildren(
+    napravi("div", "poziv-naslov", `Napravi sastanak u ${a.naziv}, kopiraj link i nalepi ga ovde:`),
+    forma
+  );
+  meni.hidden = false;
+  setTimeout(() => input.focus(), 0);
+}
+
 // Klik van menija ga zatvara
 document.addEventListener("click", e => {
+  if (!e.target.isConnected) return; // kliknuta stavka je upravo zamenjena novim sadržajem menija
   if (!$("poziv-wrap").contains(e.target)) zatvoriMeniZaPoziv();
 });
 
