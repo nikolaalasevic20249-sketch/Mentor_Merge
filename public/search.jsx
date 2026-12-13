@@ -72,7 +72,7 @@ const DEMO_STAVKE = [
     predmeti: ["Baze podataka"],
     vidljivost: "Public",
     skola: "FON Beograd",
-    detalji: "2 / 4 člana",
+    detalji: "2 člana",
     slobodan: true
   },
   {
@@ -83,10 +83,15 @@ const DEMO_STAVKE = [
     vidljivost: "Private",
     kod: "TIM84",
     skola: "RAF Beograd",
-    detalji: "3 / 4 člana",
+    detalji: "3 člana",
     slobodan: true
   }
 ];
+
+// "1 član", "3 člana", "5 članova" (tim nema ograničenje broja članova)
+function brojClanova(n) {
+  return `${n} ${n % 10 === 1 && n % 100 !== 11 ? "član" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "člana" : "članova"}`;
+}
 
 async function ucitajMatchStanje(ja) {
   const jaSamMentor = (ja.user_metadata?.uloga || "").toLowerCase() === "mentor";
@@ -311,7 +316,7 @@ function SearchApp() {
           .neq("id", ja.id)
           .limit(300),
         db.from("tim")
-          .select("tim_id, naziv, predmet, vidljivost, kod_tima, mentor_id, razgovor_id, skola, max_clanova, tim_clan(status)")
+          .select("tim_id, naziv, predmet, vidljivost, kod_tima, mentor_id, razgovor_id, skola, tim_clan(status)")
           .limit(100)
       ]);
 
@@ -384,7 +389,7 @@ function SearchApp() {
           imaMentora: !!t.mentor_id,
           razgovorId: t.razgovor_id || null,
           skola: (t.skola || "").trim(),
-          detalji: `${(t.tim_clan || []).filter((c) => c.status === "clan").length} / ${t.max_clanova || 4} člana`,
+          detalji: brojClanova((t.tim_clan || []).filter((c) => c.status === "clan").length),
           slobodan: true
         }));
 
