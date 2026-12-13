@@ -1,0 +1,100 @@
+ucenik0 HTTP 404: http://localhost:3000/register
+ucenik1 HTTP 404: http://localhost:3000/register
+ucenik2 HTTP 404: http://localhost:3000/register
+ucenik3 HTTP 404: http://localhost:3000/register
+ucenik4 HTTP 404: http://localhost:3000/register
+par 3, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 2, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 0, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 1, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 4, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik5 HTTP 404: http://localhost:3000/register
+ucenik6 HTTP 404: http://localhost:3000/register
+ucenik7 HTTP 404: http://localhost:3000/register
+ucenik8 HTTP 404: http://localhost:3000/register
+ucenik9 HTTP 404: http://localhost:3000/register
+par 5, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 6, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 7, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 8, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 9, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik10 HTTP 404: http://localhost:3000/register
+ucenik11 HTTP 404: http://localhost:3000/register
+ucenik12 HTTP 404: http://localhost:3000/register
+ucenik13 HTTP 404: http://localhost:3000/register
+ucenik14 HTTP 404: http://localhost:3000/register
+par 10, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 11, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 12, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 13, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 14, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik15 HTTP 404: http://localhost:3000/register
+ucenik16 HTTP 404: http://localhost:3000/register
+ucenik17 HTTP 404: http://localhost:3000/register
+ucenik18 HTTP 404: http://localhost:3000/register
+ucenik19 HTTP 404: http://localhost:3000/register
+par 15, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 16, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 17, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 18, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 19, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik20 HTTP 404: http://localhost:3000/register
+ucenik21 HTTP 404: http://localhost:3000/register
+ucenik22 HTTP 404: http://localhost:3000/register
+ucenik23 HTTP 404: http://localhost:3000/register
+ucenik24 HTTP 404: http://localhost:3000/register
+par 20, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 21, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 22, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 23, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 24, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik25 HTTP 404: http://localhost:3000/register
+ucenik26 HTTP 404: http://localhost:3000/register
+ucenik27 HTTP 404: http://localhost:3000/register
+ucenik28 HTTP 404: http://localhost:3000/register
+ucenik29 HTTP 404: http://localhost:3000/register
+par 25, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 26, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 27, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 28, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 29, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik30 HTTP 404: http://localhost:3000/register
+ucenik31 HTTP 404: http://localhost:3000/register
+ucenik32 HTTP 404: http://localhost:3000/register
+ucenik33 HTTP 404: http://localhost:3000/register
+ucenik34 HTTP 404: http://localhost:3000/register
+par 30, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 31, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 32, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 33, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 34, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik35 HTTP 404: http://localhost:3000/register
+ucenik36 HTTP 404: http://localhost:3000/register
+ucenik37 HTTP 404: http://localhost:3000/register
+ucenik38 HTTP 404: http://localhost:3000/register
+ucenik39 HTTP 404: http://localhost:3000/register
+par 35, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 36, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 37, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 38, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 39, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik40 HTTP 404: http://localhost:3000/register
+ucenik41 HTTP 404: http://localhost:3000/register
+ucenik42 HTTP 404: http://localhost:3000/register
+ucenik43 HTTP 404: http://localhost:3000/register
+ucenik44 HTTP 404: http://localhost:3000/register
+par 40, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 41, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 42, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 43, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 44, korak "registracija": page.fill: Timeout 10000ms exceeded.
+ucenik45 HTTP 404: http://localhost:3000/register
+ucenik46 HTTP 404: http://localhost:3000/register
+ucenik47 HTTP 404: http://localhost:3000/register
+ucenik48 HTTP 404: http://localhost:3000/register
+ucenik49 HTTP 404: http://localhost:3000/register
+par 45, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 46, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 47, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 48, korak "registracija": page.fill: Timeout 10000ms exceeded.
+par 49, korak "registracija": page.fill: Timeout 10000ms exceeded.
