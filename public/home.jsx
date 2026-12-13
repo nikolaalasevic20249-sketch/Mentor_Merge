@@ -1,214 +1,476 @@
 const { useState, useEffect } = React;
 
-function HomeApp() {
-  const [user, setUser] = useState(undefined); // undefined = učitava, null = gost
-  const [imaObavestenja, setImaObavestenja] = useState(false);
-  const [lekcije, setLekcije] = useState([null, null, null]);
-  const [aktivniSlot, setAktivniSlot] = useState(null);
-  const [unosLekcije, setUnosLekcije] = useState("");
+function inicijali(ime) {
+  return (ime || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((d) => d[0].toUpperCase())
+    .join("") || "?";
+}
 
-  const [timModalOtvoren, setTimModalOtvoren] = useState(false);
-  const [tim, setTim] = useState(null);
-  const [timIme, setTimIme] = useState("");
-  const [timPredmet, setTimPredmet] = useState("");
-  const [timVis, setTimVis] = useState("public");
+const PREDLOZENE_LEKCIJE = [
+  "Matematika 1 — Integrali",
+  "Programiranje 1 — Nizovi i matrice",
+  "Baze podataka — SQL upiti",
+  "React & Web — State i Hooks",
+  "Fizika — Elektromagnetizam",
+  "Engleski B2 — Konverzacija"
+];
+
+function HomeApp() {
+  const [user, setUser] = useState(null);
+  const [profil, setProfil] = useState(null);
+  const [obavestenja, setObavestenja] = useState([]);
+  const [brojTimova, setBrojTimova] = useState(0);
+  const [ucitavaSe, setUcitavaSe] = useState(true);
+  const [menjaStatus, setMenjaStatus] = useState(false);
+
+  // Samo za UČENIKE: max 3 privremene lekcije
+  const [privremeneLekcije, setPrivremeneLekcije] = useState([]);
+  const [modalLekcijaOtvoren, setModalLekcijaOtvoren] = useState(false);
+  const [novaLekcijaInput, setNovaLekcijaInput] = useState("");
 
   useEffect(() => {
-    (async () => {
-      const u = await trenutniKorisnik();
-      setUser(u);
-      if (u) {
-        const { count } = await db
+    async function ucitajDashboard() {
+      try {
+        const ja = typeof trenutniKorisnik === "function" ? await trenutniKorisnik() : null;
+        setUser(ja);
+
+        if (!ja) {
+          setUcitavaSe(false);
+          return;
+        }
+
+        // Učitaj sačuvane privremene lekcije učenika iz localStorage
+        const sacuvane = localStorage.getItem(`mm_temp_lessons_${ja.id}`);
+        if (sacuvane) {
+          try {
+            setPrivremeneLekcije(JSON.parse(sacuvane));
+          } catch {}
+        }
+
+        // 1. Profil iz baze ("profil")
+        const { data: profData } = await db
+          .from("profil")
+          .select("*")
+          .eq("id", ja.id)
+          .maybeSingle();
+
+        setProfil(
+          profData || {
+            id: ja.id,
+            ime: ja.user_metadata?.ime || ja.email.split("@")[0],
+            uloga: ja.user_metadata?.uloga || "Student",
+            predmeti: [],
+            cena_po_satu: null,
+            skola: "",
+            slobodan_odmah: true
+          }
+        );
+
+        // 2. Obaveštenja / zahtevi iz baze ("obavestenje")
+        const { data: notifData } = await db
           .from("obavestenje")
-          .select("*", { count: "exact", head: true })
-          .eq("korisnik_id", u.id)
-          .eq("procitano", false);
-        setImaObavestenja((count || 0) > 0);
+          .select("*")
+          .eq("korisnik_id", ja.id)
+          .order("created_at", { ascending: false })
+          .limit(4);
+
+        setObavestenja(notifData || []);
+
+        // 3. Timovi u kojima je korisnik ("tim_clan")
+        const { data: timData } = await db
+          .from("tim_clan")
+          .select("id")
+          .eq("korisnik_id", ja.id);
+
+        setBrojTimova((timData || []).length);
+      } catch (err) {
+        console.error("Greška pri učitavanju Home dashboard-a:", err);
+      } finally {
+        setUcitavaSe(false);
       }
-    })();
+    }
+
+    ucitajDashboard();
   }, []);
 
-  if (user === undefined) return null;
-
-  if (!user) {
+  if (ucitavaSe) {
     return (
-      <section className="guest-welcome bubble-card">
-        <div className="bubble-badge">Dobrodošli</div>
-        <h1>Pronađi mentora ili sklopi svoj tim</h1>
-        <p className="subtitle">Poveži se sa mentorima i studentima na nekoliko klikova.</p>
-        <div className="welcome-actions">
-          <a className="btn" href="signup.html">Napravi nalog</a>
-          <a className="btn btn-bubble-soft" href="login.html">Uloguj se</a>
-        </div>
-      </section>
+      <div className="bubble-card" style={{ textAlign: "center", padding: "40px 20px" }}>
+        <p className="subtitle">Učitavanje kontrolne table...</p>
+      </div>
     );
   }
 
-  const m = user.user_metadata || {};
-  const ime = m.ime || user.email.split("@")[0];
-  const jeMentor = (m.uloga || "").toLowerCase() === "mentor";
-  const popunjeno = lekcije.filter(Boolean).length;
-
-  function otvoriSlot(idx) {
-    setAktivniSlot(idx);
-    setUnosLekcije(lekcije[idx] || "");
+  // GOST PRIKAZ
+  if (!user) {
+    return (
+      <div className="bubble-card" style={{ textAlign: "center", padding: "44px 24px" }}>
+        <span className="role-pill-badge">MentorMatch</span>
+        <h1 style={{ marginTop: "8px" }}>Dobrodošao u MentorMatch</h1>
+        <p className="subtitle" style={{ maxWidth: "460px", margin: "10px auto 22px" }}>
+          Poveži se sa mentorima, pronađi kolege za učenje ili napravi svoj studijski tim.
+        </p>
+        <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+          <a className="btn" href="login.html">Prijavi se</a>
+          <a className="btn" style={{ background: "rgba(243,244,246,0.12)", color: "#fff" }} href="register.html">
+            Registracija
+          </a>
+        </div>
+      </div>
+    );
   }
 
-  function sacuvajLekciju() {
-    const kopija = [...lekcije];
-    kopija[aktivniSlot] = unosLekcije.trim() || null;
-    setLekcije(kopija);
-    setAktivniSlot(null);
+  const punoIme = profil?.ime || user.user_metadata?.ime || user.email.split("@")[0];
+  const prvoIme = punoIme.split(" ")[0];
+  const ulogaRaw = (profil?.uloga || user.user_metadata?.uloga || "Student").toLowerCase();
+  const jeMentor = ulogaRaw === "mentor";
+  const predmeti = Array.isArray(profil?.predmeti) ? profil.predmeti : [];
+  const slobodanOdmah = profil?.slobodan_odmah !== false;
+  const neprocitana = obavestenja.filter((o) => !o.procitano).length;
+
+  // Mentor menja status dostupnosti jednim klikom
+  async function promeniDostupnost() {
+    if (!user || menjaStatus) return;
+    setMenjaStatus(true);
+    const noviStatus = !slobodanOdmah;
+    setProfil((prev) => ({ ...prev, slobodan_odmah: noviStatus }));
+    try {
+      await db.from("profil").update({ slobodan_odmah: noviStatus }).eq("id", user.id);
+    } catch (err) {
+      console.warn("Greška pri promeni statusa:", err);
+    } finally {
+      setMenjaStatus(false);
+    }
   }
 
-  function kreirajTim() {
-    if (!timIme.trim()) return;
-    setTim({
-      naziv: timIme.trim(),
-      opis: `${timVis === "private" ? "Private tim (#BBL-42)" : "Public tim"} • Traži: ${timPredmet.trim() || "Nije izabrano"}`
-    });
-    setTimModalOtvoren(false);
+  // Student dodaje / briše privremenu lekciju (max 3)
+  function sacuvajPrivremeneLekcije(lista) {
+    setPrivremeneLekcije(lista);
+    if (user) {
+      localStorage.setItem(`mm_temp_lessons_${user.id}`, JSON.stringify(lista));
+    }
+  }
+
+  function dodajPrivremenuLekciju(naziv) {
+    const cist = (naziv || "").trim();
+    if (!cist || privremeneLekcije.length >= 3) return;
+    if (privremeneLekcije.includes(cist)) return;
+    sacuvajPrivremeneLekcije([...privremeneLekcije, cist]);
+    setNovaLekcijaInput("");
+    setModalLekcijaOtvoren(false);
+  }
+
+  function obrisiPrivremenuLekciju(idx, e) {
+    e.stopPropagation();
+    const nova = privremeneLekcije.filter((_, i) => i !== idx);
+    sacuvajPrivremeneLekcije(nova);
   }
 
   return (
-    <section className="user-home">
-      <header className="home-header">
+    <div>
+      {/* GORNJI HEADER */}
+      <div className="home-top-bar">
         <div>
-          <span className="greeting-pill">{jeMentor ? "Mentor" : "Student"}</span>
-          <h1>Zdravo, {ime.split(" ")[0]}!</h1>
+          <span className={`role-pill-badge ${jeMentor ? "" : "student"}`}>
+            {jeMentor ? "Mentor" : "Student"}
+          </span>
+          <h1>Zdravo, {prvoIme}!</h1>
+          <p className="home-top-sub">
+            {jeMentor
+              ? "Tvoj mentorski dashboard — sve opcije su na jedan klik."
+              : "Tvoj studentski dashboard — pronađi mentora, tim ili postavi lekciju."}
+          </p>
         </div>
-        <a href="inbox.html" className="notif-bubble" aria-label="Obaveštenja">
-          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          {imaObavestenja && <span className="notif-dot"></span>}
+
+        <a href="inbox.html" className="bell-icon-btn" title="Obaveštenja i zahtevi" aria-label="Inbox">
+          <svg viewBox="0 0 24 24">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+          {neprocitana > 0 && <span className="bell-unread-dot">{neprocitana}</span>}
         </a>
-      </header>
-
-      <div className="bento-grid">
-        {/* 1. Lekcije */}
-        <article className="bubble-card lessons-bubble">
-          <div className="bubble-card-header">
-            <h2>{jeMentor ? "Predmeti koje predajem" : "Željene lekcije"}</h2>
-            <span className="mini-hint">{popunjeno} / 3</span>
-          </div>
-          <div className="lessons-circles">
-            {lekcije.map((naziv, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`lesson-circle ${naziv ? "filled" : "empty"}`}
-                onClick={() => otvoriSlot(idx)}
-              >
-                {naziv ? (
-                  <>
-                    <span className="lesson-icon">
-                      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
-                    </span>
-                    <span className="lesson-name">{naziv}</span>
-                  </>
-                ) : (
-                  <span className="plus-sign">+</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </article>
-
-        {/* 2. Desni stack */}
-        <div className="right-split-stack">
-          <a href="account.html#profil" className="bubble-card mini-split-card">
-            <div className="split-avatar">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-            </div>
-            <div className="split-info">
-              <strong>{ime}</strong>
-              <p>{jeMentor ? "Mentorski profil, opis i predavanja." : "Pregledaj i uredi svoj lični nalog."}</p>
-            </div>
-            <span className="mini-chevron">›</span>
-          </a>
-
-          {!jeMentor && (
-            <a href="account.html#tim" className="bubble-card mini-split-card">
-              <div className="split-avatar">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="2.5"/><circle cx="7.5" cy="14" r="2"/><circle cx="16.5" cy="14" r="2"/></svg>
-              </div>
-              <div className="split-info">
-                <strong>{tim ? tim.naziv : "Moj tim"}</strong>
-                <p>{tim ? tim.opis : "Nisi još u timu — podesi timski profil."}</p>
-              </div>
-              <span className="mini-chevron">›</span>
-            </a>
-          )}
-        </div>
-
-        {/* 3. Donja kartica */}
-        <button
-          type="button"
-          className="bubble-card team-bubble"
-          onClick={() => (jeMentor ? (location.href = "search.html") : setTimModalOtvoren(true))}
-        >
-          <div className="team-emblem">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="8.5" r="2"/><circle cx="8.5" cy="14" r="2"/><circle cx="15.5" cy="14" r="2"/></svg>
-          </div>
-          <div className="team-text">
-            <h2>{jeMentor ? "Pronađi studente i timove" : (tim ? tim.naziv : "Napravi svoj tim")}</h2>
-            <p>{jeMentor ? "Pretraži studente kojima treba pomoć iz tvojih predmeta." : (tim ? tim.opis : "Okupi ekipu studenata, izaberi 1 lekciju i pronađite mentora zajedno.")}</p>
-          </div>
-          <span className="bubble-arrow">›</span>
-        </button>
       </div>
 
-      {/* Modal za lekciju */}
-      {aktivniSlot !== null && (
-        <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && setAktivniSlot(null)}>
-          <div className="bubble-card modal-bubble">
-            <h3>Izaberi privremenu lekciju</h3>
-            <p className="subtitle">Mentori će te pronalaziti po lekcijama koje ovde postaviš.</p>
-            <input
-              type="text"
-              className="bubble-input"
-              value={unosLekcije}
-              onChange={(e) => setUnosLekcije(e.target.value)}
-              placeholder="npr. Baze podataka, Engleski B2..."
-            />
-            <div className="quick-tags">
-              {["Matematika 1", "Programiranje", "Fizika", "Dizajn"].map((tag) => (
-                <button key={tag} type="button" className="tag-pill" onClick={() => setUnosLekcije(tag)}>
-                  {tag}
-                </button>
-              ))}
-            </div>
-            <div className="modal-buttons">
-              <button type="button" className="btn btn-bubble-soft" onClick={() => { setUnosLekcije(""); sacuvajLekciju(); }}>Ukloni</button>
-              <button type="button" className="btn" onClick={sacuvajLekciju}>Sačuvaj</button>
-            </div>
+      {/* 1-KLIK DASHBOARD PREČICE ZA CEO SAJT */}
+      <div className="quick-nav-strip">
+        <a href="search.html" className="quick-tile-link">
+          <div className="quick-tile-icon">
+            <svg viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
           </div>
-        </div>
-      )}
+          <div className="quick-tile-text">
+            <strong>{jeMentor ? "Nađi studente" : "Nađi mentora"}</strong>
+            <span>Pretraga i filteri</span>
+          </div>
+        </a>
 
-      {/* Modal za tim */}
-      {timModalOtvoren && (
-        <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && setTimModalOtvoren(false)}>
-          <div className="bubble-card modal-bubble">
-            <h3>Napravi svoj tim</h3>
-            <p className="subtitle">Postaješ admin tima i biraš 1 privremeni predmet koji tim traži.</p>
-            <input type="text" className="bubble-input" value={timIme} onChange={(e) => setTimIme(e.target.value)} placeholder="Ime tima" />
-            <input type="text" className="bubble-input" value={timPredmet} onChange={(e) => setTimPredmet(e.target.value)} placeholder="Predmet koji tim traži (1 max)" />
-            <div className="visibility-toggle">
-              {["public", "private"].map((v) => (
-                <label key={v} className="vis-option">
-                  <input type="radio" checked={timVis === v} onChange={() => setTimVis(v)} />
-                  <span>{v === "public" ? "Public tim" : "Private (kod)"}</span>
-                </label>
-              ))}
+        <a href="inbox.html" className="quick-tile-link">
+          <div className="quick-tile-icon blue">
+            <svg viewBox="0 0 24 24">
+              <path d="M21 3L3 10l7 4 4 7z" />
+              <path d="M10 14l11-11" />
+            </svg>
+          </div>
+          <div className="quick-tile-text">
+            <strong>Inbox & Poruke</strong>
+            <span>{neprocitana > 0 ? `${neprocitana} nova zahteva` : "Svi razgovori"}</span>
+          </div>
+        </a>
+
+        <a href="account.html" className="quick-tile-link">
+          <div className="quick-tile-icon orange">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="8.5" r="2.5" />
+              <circle cx="7.5" cy="14" r="2" />
+              <circle cx="16.5" cy="14" r="2" />
+            </svg>
+          </div>
+          <div className="quick-tile-text">
+            <strong>Moji timovi</strong>
+            <span>{brojTimova > 0 ? `${brojTimova} aktivna tima` : "Kreiraj ili uđi"}</span>
+          </div>
+        </a>
+
+        <a href="account.html" className="quick-tile-link">
+          <div className="quick-tile-icon">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+            </svg>
+          </div>
+          <div className="quick-tile-text">
+            <strong>Moj nalog</strong>
+            <span>{jeMentor ? "Predmeti i satnica" : "Profil i škola"}</span>
+          </div>
+        </a>
+      </div>
+
+      {/* GLAVNI BENTO RED (LEVO + DESNO) */}
+      <div className="dashboard-bento-grid">
+        {/* LEVA KARTICA: RAZLIČITA ZA MENTORA I STUDENTA */}
+        {jeMentor ? (
+          <div className="bubble-card dash-panel">
+            <div>
+              <div className="dash-panel-head">
+                <h2>Predmeti koje predajem</h2>
+                <a href="account.html" className="inline-link-accent">
+                  Izmeni predmete →
+                </a>
+              </div>
+
+              {predmeti.length > 0 ? (
+                <div className="mentor-subjects-grid">
+                  {predmeti.map((pred, idx) => (
+                    <span key={idx} className="mentor-subject-pill">
+                      {pred}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="mentor-empty-subjects">
+                  Još nisi dodao predmete na svom profilu.{" "}
+                  <a href="account.html" className="inline-link-accent">
+                    Dodaj ih jednim klikom na Nalogu →
+                  </a>
+                </div>
+              )}
             </div>
-            <div className="modal-buttons">
-              <button type="button" className="btn btn-bubble-soft" onClick={() => setTimModalOtvoren(false)}>Otkaži</button>
-              <button type="button" className="btn" onClick={kreirajTim}>Kreiraj tim</button>
+
+            <div className="mentor-metrics-bar">
+              <div className="mentor-rate-box">
+                <span>Prosečna satnica</span>
+                <strong>
+                  {profil?.cena_po_satu ? `${profil.cena_po_satu} RSD / h` : "Nije postavljena"}
+                </strong>
+              </div>
+
+              <button
+                type="button"
+                className={`availability-toggle-btn ${slobodanOdmah ? "" : "busy"}`}
+                onClick={promeniDostupnost}
+                disabled={menjaStatus}
+                title="Klikni da promeniš status vidljivosti u pretrazi"
+              >
+                <span>{slobodanOdmah ? "● Slobodan odmah" : "● Trenutno zauzet"}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* STUDENT ZADRŽAVA 3 PRIVREMENE LEKCIJE */
+          <div className="bubble-card dash-panel">
+            <div className="dash-panel-head">
+              <h2>Privremene lekcije</h2>
+              <span className="counter-chip">{privremeneLekcije.length} / 3</span>
+            </div>
+
+            <div className="temp-lessons-circles">
+              {[0, 1, 2].map((slotIdx) => {
+                const lekcija = privremeneLekcije[slotIdx];
+                return (
+                  <button
+                    key={slotIdx}
+                    type="button"
+                    className={`lesson-bubble-slot ${lekcija ? "filled" : ""}`}
+                    onClick={() => !lekcija && setModalLekcijaOtvoren(true)}
+                    title={lekcija ? lekcija : "Dodaj privremenu lekciju"}
+                  >
+                    {lekcija ? (
+                      <>
+                        <span className="lesson-bubble-title">{lekcija}</span>
+                        <span
+                          className="lesson-bubble-remove"
+                          onClick={(e) => obrisiPrivremenuLekciju(slotIdx, e)}
+                          title="Ukloni lekciju"
+                        >
+                          ✕
+                        </span>
+                      </>
+                    ) : (
+                      <span className="lesson-bubble-plus">+</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p style={{ margin: 0, fontSize: "12.5px", color: "#CBD5E1", textAlign: "center" }}>
+              Dodaj do 3 oblasti iz kojih ti trenutno treba pomoć da bi te mentori lakše našli.
+            </p>
+          </div>
+        )}
+
+        {/* DESNA KARTICA: PROFIL + POSLEDNJA OBAVEŠTENJA */}
+        <div className="bubble-card dash-panel">
+          <div>
+            <a href="account.html" className="profile-shortcut-row">
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                <div className="profile-avatar-ring">
+                  {profil?.avatar_url ? (
+                    <img src={profil.avatar_url} alt="" />
+                  ) : (
+                    inicijali(punoIme)
+                  )}
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ display: "block", fontSize: "15.5px", color: "#F9FAFB" }}>
+                    {punoIme}
+                  </strong>
+                  <span style={{ fontSize: "12.5px", color: "#CBD5E1" }}>
+                    {jeMentor
+                      ? `Mentorski profil${profil?.skola ? ` • ${profil.skola}` : ""}`
+                      : `Studentski profil${profil?.skola ? ` • ${profil.skola}` : ""}`}
+                  </span>
+                </div>
+              </div>
+              <span style={{ color: "var(--accent)", fontWeight: 800 }}>›</span>
+            </a>
+
+            <div className="mini-inbox-preview">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: "12px", fontWeight: 800, color: "#CBD5E1", textTransform: "uppercase" }}>
+                  Poslednje aktivnosti
+                </span>
+                <a href="inbox.html" className="inline-link-accent">Otvori Inbox →</a>
+              </div>
+
+              {obavestenja.length === 0 ? (
+                <div className="mini-notif-item">
+                  <span>Nema novih zahteva u Inbox-u.</span>
+                </div>
+              ) : (
+                obavestenja.slice(0, 2).map((n) => (
+                  <div key={n.id} className="mini-notif-item">
+                    <div>
+                      <strong>{n.naslov}</strong>
+                      <span>{n.tekst}</span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
+      </div>
+
+      {/* DONJA 1-KLIK KARTICA KA PRETRAZI */}
+      <a href="search.html" className="bubble-card bottom-cta-banner">
+        <div className="cta-banner-left">
+          <div className="cta-circle-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="8.5" r="2.5" />
+              <circle cx="7.5" cy="14" r="2" />
+              <circle cx="16.5" cy="14" r="2" />
+            </svg>
+          </div>
+          <div>
+            <h3>{jeMentor ? "Pronađi studente i timove" : "Pronađi mentore i timove"}</h3>
+            <p>
+              {jeMentor
+                ? "Pretraži studente kojima treba pomoć iz tvojih predmeta."
+                : "Pretraži mentore po predmetu, školi i ceni ili uđi u studijski tim."}
+            </p>
+          </div>
+        </div>
+        <div className="cta-arrow-pill">›</div>
+      </a>
+
+      {/* MODAL ZA DODAVANJE PRIVREMENE LEKCIJE (SAMO STUDENT) */}
+      {!jeMentor && modalLekcijaOtvoren && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => e.target === e.currentTarget && setModalLekcijaOtvoren(false)}
+        >
+          <div className="bubble-card" style={{ maxWidth: "460px", width: "100%", marginBottom: 0 }}>
+            <div className="bubble-card-header">
+              <h2>Dodaj privremenu lekciju</h2>
+              <button
+                type="button"
+                className="tag-pill"
+                onClick={() => setModalLekcijaOtvoren(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                dodajPrivremenuLekciju(novaLekcijaInput);
+              }}
+            >
+              <input
+                type="text"
+                className="bubble-input"
+                placeholder="Npr. Matematika 1 — Integrali..."
+                value={novaLekcijaInput}
+                onChange={(e) => setNovaLekcijaInput(e.target.value)}
+                autoFocus
+              />
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "16px" }}>
+                {PREDLOZENE_LEKCIJE.map((pred) => (
+                  <button
+                    key={pred}
+                    type="button"
+                    className="tag-pill"
+                    onClick={() => dodajPrivremenuLekciju(pred)}
+                  >
+                    + {pred}
+                  </button>
+                ))}
+              </div>
+              <button type="submit" className="btn" style={{ width: "100%" }}>
+                Sačuvaj lekciju
+              </button>
+            </form>
+          </div>
+        </div>
       )}
-    </section>
+    </div>
   );
 }
 

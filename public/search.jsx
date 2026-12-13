@@ -142,7 +142,6 @@ function SearchApp() {
   const [ucitavaSe, setUcitavaSe] = useState(false);
   const [odbijeniIds, setOdbijeniIds] = useState([]);
   const [prihvaceniIds, setPrihvaceniIds] = useState({});
-  const [slideIndex, setSlideIndex] = useState(0);
 
   useEffect(() => {
     function zatvoriNaKlikVan(e) {
@@ -220,7 +219,7 @@ function SearchApp() {
         vidljivost: t.vidljivost || "Public",
         kod: (t.kod || "").toUpperCase(),
         skola: t.skola || "—",
-        detalji: `${(t.tim_clan?.length || 0) + 1} / 4 člana`,
+        detalji: `${(t.tim_clan?.length || 0) + 1} / ${t.max_clanova || 4} člana`,
         slobodan: true
       }));
 
@@ -354,7 +353,7 @@ function SearchApp() {
 
     if (!user) return;
 
-    // Ako je u pitanju pravi Public tim iz baze -> dodaj korisnika u "tim_clan"
+    // Ako je pravi Public tim iz baze -> dodaj korisnika u "tim_clan"
     if (item.praviTim && item.vidljivost !== "Private") {
       const { error } = await db.from("tim_clan").insert({
         tim_id: item.id,
@@ -367,7 +366,7 @@ function SearchApp() {
       return;
     }
 
-    // Ako je u pitanju pravi korisnik -> pošalji obaveštenje
+    // Ako je pravi korisnik -> pošalji obaveštenje
     if (item.praviKorisnik) {
       try {
         const mojeIme = user.user_metadata?.ime || user.email.split("@")[0];
@@ -446,11 +445,9 @@ function SearchApp() {
       ? Number(aktivniFilteri.ciljanaCena)
       : null;
 
-  const trenutnaSlideKartica = filtrirano[slideIndex] || filtrirano[0] || null;
-
   return (
     <div>
-      {/* HEADER */}
+      {/* HEADER: Naslov "Pretraga" + Prekidač List / Slide */}
       <div className="search-header-row">
         <h1>Pretraga</h1>
 
@@ -461,6 +458,7 @@ function SearchApp() {
               className={`view-switch-btn ${viewMode === "list" ? "active" : ""}`}
               onClick={() => setViewMode("list")}
               title="Lista (Details prikaz)"
+              aria-label="Lista prikaz"
             >
               <svg viewBox="0 0 24 24" fill="none">
                 <circle cx="5" cy="7" r="1.6" fill="currentColor" />
@@ -477,6 +475,7 @@ function SearchApp() {
               className={`view-switch-btn ${viewMode === "slide" ? "active" : ""}`}
               onClick={() => setViewMode("slide")}
               title="Slide prikaz"
+              aria-label="Slide prikaz"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9.5 3.5L12 6l2.5-2.5" />
@@ -496,7 +495,7 @@ function SearchApp() {
         </div>
       )}
 
-      {/* ULOGOVAN KORISNIK — LIST PRIKAZ */}
+      {/* ULOGOVAN KORISNIK — LIST (FILE EXPLORER DETAILS MODE) */}
       {user && viewMode === "list" && (
         <>
           <div className="bubble-card search-controls-card">
@@ -526,12 +525,14 @@ function SearchApp() {
               )}
             </div>
 
+            {/* Dropdown filteri + ••• + Primeni & Resetuj */}
             <div className="filter-toolbar">
               <div className="filter-dropdowns-group">
                 <select
                   className={`filter-select ${draftFilteri.kategorija !== "sve" ? "has-value" : ""}`}
                   value={draftFilteri.kategorija}
                   onChange={(e) => setDraftFilteri({ ...draftFilteri, kategorija: e.target.value })}
+                  aria-label="Kategorija"
                 >
                   <option value="sve">Kategorija: Svi</option>
                   <option value="mentor">Mentori</option>
@@ -543,6 +544,7 @@ function SearchApp() {
                   className={`filter-select ${draftFilteri.predmet ? "has-value" : ""}`}
                   value={draftFilteri.predmet}
                   onChange={(e) => setDraftFilteri({ ...draftFilteri, predmet: e.target.value })}
+                  aria-label="Predmet ili lekcija"
                 >
                   <option value="">Predmet / Lekcija: Svi</option>
                   {SVI_PREDMETI.map((p) => (
@@ -637,9 +639,12 @@ function SearchApp() {
                         onChange={(e) =>
                           setDraftFilteri({ ...draftFilteri, ciljanaCena: e.target.value })
                         }
-                        placeholder="Ukucaj cenu (npr. 1500)..."
+                        placeholder="Ukucaj cenu (npr. 1450)..."
                         autoFocus
                       />
+                      <p className="popover-helper-note">
+                        Sortira prvo mentore čija je cena najbliža ukucanoj.
+                      </p>
                       <div className="school-options-list">
                         <button
                           type="button"
@@ -671,11 +676,13 @@ function SearchApp() {
                   )}
                 </div>
 
+                {/* Tri tačke (•••) */}
                 <button
                   type="button"
                   className={`more-dots-btn ${sviFilteriModalOtvoren || brojAktivnihFiltera > 0 ? "active" : ""}`}
                   onClick={() => setSviFilteriModalOtvoren(true)}
-                  title="Detaljni filteri pretrage"
+                  title="Svi filteri na jednom mestu"
+                  aria-label="Svi filteri"
                 >
                   •••
                 </button>
@@ -692,7 +699,7 @@ function SearchApp() {
             </div>
           </div>
 
-          {/* Status traka */}
+          {/* Status traka + Refresh liste dugme + Sortiranje + Prozor za uklonjene */}
           <div className="explorer-meta-bar">
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <button
@@ -700,6 +707,7 @@ function SearchApp() {
                 className={`refresh-list-btn ${ucitavaSe ? "spinning" : ""}`}
                 onClick={osveziListu}
                 disabled={ucitavaSe}
+                title="Osveži samo listu bez ponovnog učitavanja stranice"
               >
                 <svg viewBox="0 0 24 24">
                   <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -750,7 +758,7 @@ function SearchApp() {
             </div>
           </div>
 
-          {/* TABELA REZULTATA */}
+          {/* FILE EXPLORER DETAILS MODE TABELA */}
           <div className="explorer-wrapper">
             <table className="explorer-table">
               <thead>
@@ -796,6 +804,7 @@ function SearchApp() {
 
                   return (
                     <tr key={item.id}>
+                      {/* Kolona 1: Ikona + Ime */}
                       <td>
                         <div className="explorer-person-cell">
                           <div className={`explorer-avatar ${item.tip === "tim" ? "team-icon" : ""}`}>
@@ -821,11 +830,14 @@ function SearchApp() {
                         </div>
                       </td>
 
+                      {/* Kolona 2: Predmeti / Privremene lekcije */}
                       <td>
                         <div className="subject-tags-wrap">
                           {(item.predmeti || []).length > 0 ? (
                             item.predmeti.map((p, idx) => (
-                              <span key={idx} className="subject-mini-tag">{p}</span>
+                              <span key={idx} className="subject-mini-tag">
+                                {p}
+                              </span>
                             ))
                           ) : (
                             <span className="muted-cell">—</span>
@@ -833,13 +845,18 @@ function SearchApp() {
                         </div>
                       </td>
 
+                      {/* Kolona 3: Prosečna naplata + razlika od tražene */}
                       <td>
                         {item.tip === "mentor" ? (
                           <div>
-                            <span className="price-cell">{item.naplata ? `${item.naplata} RSD / h` : "Po dogovoru"}</span>
+                            <span className="price-cell">
+                              {item.naplata ? `${item.naplata} RSD / h` : "Po dogovoru"}
+                            </span>
                             {razlikaCene !== null && (
                               <span className="price-diff-hint">
-                                {razlikaCene === 0 ? "Tačno poklapanje" : `±${razlikaCene} RSD od tražene`}
+                                {razlikaCene === 0
+                                  ? "Tačno poklapanje"
+                                  : `±${razlikaCene} RSD od tražene`}
                               </span>
                             )}
                           </div>
@@ -850,6 +867,7 @@ function SearchApp() {
                         )}
                       </td>
 
+                      {/* Kolona 4: Škola / Fakultet */}
                       <td>
                         <div className="explorer-name-stack">
                           <span>{item.skola || "—"}</span>
@@ -857,24 +875,33 @@ function SearchApp() {
                         </div>
                       </td>
 
+                      {/* Kolona 5: Tvoj originalni UI za Prihvati / Odbij */}
                       <td>
-                        <div style={{ display: "flex", gap: "8px" }}>
-                          <button
-                            type="button"
-                            className="btn-filter-apply"
-                            disabled={vecPoslatZahtev}
-                            onClick={() => prihvatiOsobu(item)}
-                          >
-                            {vecPoslatZahtev ? "Poslato ✓" : item.tip === "tim" ? "Pridruži se" : "Prihvati"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-filter-reset"
-                            onClick={() => odbijOsobu(item.id)}
-                          >
-                            Odbij
-                          </button>
-                        </div>
+                        {vecPoslatZahtev ? (
+                          <span className="pending-request-badge">
+                            {item.tip === "tim" ? "✓ Član tima" : "✓ Zahtev poslat u Inbox"}
+                          </span>
+                        ) : (
+                          <div className="decision-actions">
+                            <button
+                              type="button"
+                              className="btn-accept-match"
+                              onClick={() => prihvatiOsobu(item)}
+                              title={item.tip === "tim" ? "Pridruži se timu" : "Pošalji zahtev u Inbox za odobrenje"}
+                            >
+                              {item.tip === "tim" ? "✓ Pridruži se" : "✓ Prihvati"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-reject-match"
+                              onClick={() => odbijOsobu(item.id)}
+                              title="Odbij i skloni iz liste"
+                              aria-label="Odbij"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -885,78 +912,50 @@ function SearchApp() {
         </>
       )}
 
-      {/* SLIDE PRIKAZ */}
-      {user && viewMode === "slide" && (
-        <div className="bubble-card" style={{ textAlign: "center", padding: "32px 20px" }}>
-          {!trenutnaSlideKartica ? (
-            <p className="subtitle">Nema više kartica za prikaz. Klikni Resetuj filtere.</p>
-          ) : (
-            <div>
-              <h2>{trenutnaSlideKartica.ime}</h2>
-              <p className="subtitle">{trenutnaSlideKartica.skola} • {trenutnaSlideKartica.detalji}</p>
-              <div style={{ display: "flex", justifyContent: "center", gap: "8px", margin: "12px 0", flexWrap: "wrap" }}>
-                {(trenutnaSlideKartica.predmeti || []).map((p, i) => (
-                  <span key={i} className="subject-mini-tag">{p}</span>
-                ))}
-              </div>
-              <div style={{ display: "flex", justifyContent: "center", gap: "12px", marginTop: "20px" }}>
-                <button
-                  type="button"
-                  className="btn-filter-reset"
-                  onClick={() => {
-                    odbijOsobu(trenutnaSlideKartica.id);
-                    setSlideIndex((prev) => prev + 1);
-                  }}
-                >
-                  Odbij
-                </button>
-                <button
-                  type="button"
-                  className="btn-filter-apply"
-                  onClick={() => {
-                    prihvatiOsobu(trenutnaSlideKartica);
-                    setSlideIndex((prev) => prev + 1);
-                  }}
-                >
-                  Prihvati
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* MODAL: DETALJNI FILTERI PRETRAGE (•••) */}
+      {/* 1. UREĐENI MINI PROZOR SA SVIM FILTERIMA (TRI TAČKE •••) */}
       {sviFilteriModalOtvoren && (
-        <div className="modal-backdrop" onClick={() => setSviFilteriModalOtvoren(false)}>
-          <div className="bubble-card modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "600px", margin: "40px auto" }}>
-            <div className="bubble-card-header">
+        <div
+          className="modal-backdrop"
+          onClick={(e) => e.target === e.currentTarget && setSviFilteriModalOtvoren(false)}
+        >
+          <div className="bubble-card all-filters-modal">
+            <div className="modal-header-clean">
               <div>
                 <h2>Detaljni filteri pretrage</h2>
-                <p className="subtitle">Izaberi tačne uslove za mentore, studente i timove na jednom mestu.</p>
+                <p className="modal-desc-clear">
+                  Izaberi tačne uslove za mentore, studente i timove na jednom mestu.
+                </p>
               </div>
-              <button type="button" className="btn-filter-reset" onClick={() => setSviFilteriModalOtvoren(false)}>✕</button>
+              <button
+                type="button"
+                className="modal-close-icon"
+                onClick={() => setSviFilteriModalOtvoren(false)}
+                aria-label="Zatvori"
+              >
+                ✕
+              </button>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginTop: "14px" }}>
-              <div>
-                <label className="field-label">KATEGORIJA PROFILA</label>
+            <div className="filters-modal-grid">
+              <div className="filter-field-box">
+                <label>Kategorija profila</label>
                 <select
-                  className="bubble-input"
+                  className="filter-select"
                   value={draftFilteri.kategorija}
                   onChange={(e) => setDraftFilteri({ ...draftFilteri, kategorija: e.target.value })}
                 >
                   <option value="sve">Svi (Mentori, Studenti, Timovi)</option>
-                  <option value="mentor">Mentori</option>
-                  <option value="student">Studenti</option>
-                  <option value="tim">Timovi</option>
+                  <option value="mentor">Samo Mentori</option>
+                  <option value="student">Samo Studenti</option>
+                  <option value="tim">Samo Timovi</option>
                 </select>
+                <span className="field-hint-clear">Određuje ko se prikazuje u tabeli.</span>
               </div>
 
-              <div>
-                <label className="field-label">PREDMET ILI LEKCIJA</label>
+              <div className="filter-field-box">
+                <label>Predmet ili lekcija</label>
                 <select
-                  className="bubble-input"
+                  className="filter-select"
                   value={draftFilteri.predmet}
                   onChange={(e) => setDraftFilteri({ ...draftFilteri, predmet: e.target.value })}
                 >
@@ -965,71 +964,141 @@ function SearchApp() {
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
+                <span className="field-hint-clear">Lekcije koje studenti traže ili mentori drže.</span>
               </div>
 
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label className="field-label">ŠKOLA ILI FAKULTET</label>
+              <div className="filter-field-box full-span">
+                <label>Škola ili fakultet</label>
                 <input
                   type="text"
                   className="bubble-input"
-                  placeholder="Upiši naziv škole (npr. FON, ЕТФ, Matematička gimnazija)..."
                   value={draftFilteri.skola}
                   onChange={(e) => setDraftFilteri({ ...draftFilteri, skola: e.target.value })}
+                  placeholder="Upiši naziv škole (npr. FON, ЕТФ, Matematička gimnazija)..."
                 />
+                <span className="field-hint-clear">Prepoznaje slično napisane nazive na latinici i ćirilici.</span>
               </div>
 
-              <div>
-                <label className="field-label">CILJANA CENA (RSD / H)</label>
+              <div className="filter-field-box">
+                <label>Ciljana cena (RSD / h)</label>
                 <input
                   type="number"
                   min="0"
                   step="50"
                   className="bubble-input"
-                  placeholder="npr. 1500"
                   value={draftFilteri.ciljanaCena}
                   onChange={(e) => setDraftFilteri({ ...draftFilteri, ciljanaCena: e.target.value })}
+                  placeholder="npr. 1500"
                 />
+                <span className="field-hint-clear">Prikazuje prvo mentore najbliže ovoj ceni.</span>
               </div>
 
-              <div>
-                <label className="field-label">STATUS DOSTUPNOSTI</label>
-                <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "10px", cursor: "pointer" }}>
+              <div className="filter-field-box">
+                <label>Status dostupnosti</label>
+                <label className="checkbox-filter-row">
                   <input
                     type="checkbox"
                     checked={draftFilteri.samoSlobodni}
                     onChange={(e) => setDraftFilteri({ ...draftFilteri, samoSlobodni: e.target.checked })}
                   />
-                  <span>SAMO SLOBODNI ODMAH</span>
+                  <span>Samo slobodni odmah</span>
                 </label>
+                <span className="field-hint-clear">Sakriva trenutno zauzete mentore.</span>
               </div>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px" }}>
-              <button type="button" className="btn-filter-reset" onClick={resetujFiltere}>Resetuj filtere</button>
-              <button type="button" className="btn-filter-apply" onClick={primeniFiltere}>Primeni filtere</button>
+            <div className="modal-footer-bar">
+              <button type="button" className="btn-filter-reset" onClick={resetujFiltere}>
+                Resetuj filtere
+              </button>
+              <button type="button" className="btn-filter-apply" onClick={primeniFiltere}>
+                Primeni filtere
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL: UKLONJENI NALOZI */}
+      {/* 2. MINI PROZOR ZA SELEKTIVNO VRAĆANJE UKLONJENIH NALOGA */}
       {odbijeniModalOtvoren && (
-        <div className="modal-backdrop" onClick={() => setOdbijeniModalOtvoren(false)}>
-          <div className="bubble-card modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "460px", margin: "40px auto" }}>
-            <div className="bubble-card-header">
-              <h3>Uklonjeni nalozi ({odbijeneStavke.length})</h3>
-              <button type="button" className="btn-filter-reset" onClick={() => setOdbijeniModalOtvoren(false)}>✕</button>
-            </div>
-            {odbijeneStavke.map((s) => (
-              <div key={s.id} className="info-row">
-                <span>{s.ime}</span>
-                <button type="button" className="tag-pill" onClick={() => vratiPojedinacnog(s.id)}>Vrati</button>
+        <div
+          className="modal-backdrop"
+          onClick={(e) => e.target === e.currentTarget && setOdbijeniModalOtvoren(false)}
+        >
+          <div className="bubble-card all-filters-modal">
+            <div className="modal-header-clean">
+              <div>
+                <h2>Uklonjeni nalozi ({odbijeneStavke.length})</h2>
+                <p className="modal-desc-clear">
+                  Izaberi pojedinačno koga želiš da vratiš nazad u listu pretrage.
+                </p>
               </div>
-            ))}
-            <div style={{ marginTop: "14px", textAlign: "right" }}>
-              <button type="button" className="btn-filter-apply" onClick={vratiSveOdbijene}>Vrati sve</button>
+              <button
+                type="button"
+                className="modal-close-icon"
+                onClick={() => setOdbijeniModalOtvoren(false)}
+                aria-label="Zatvori"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="dismissed-modal-list">
+              {odbijeneStavke.map((item) => (
+                <div key={item.id} className="dismissed-person-row">
+                  <div className="dismissed-person-info">
+                    <div className={`explorer-avatar ${item.tip === "tim" ? "team-icon" : ""}`}>
+                      {item.avatar_url ? <img src={item.avatar_url} alt="" /> : inicijali(item.ime)}
+                    </div>
+                    <div className="dismissed-person-meta">
+                      <strong>{item.ime}</strong>
+                      <span>
+                        {item.tip === "mentor" ? "Mentor" : item.tip === "student" ? "Student" : "Tim"} •{" "}
+                        {item.skola || item.predmeti?.[0] || ""}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-restore-one"
+                    onClick={() => vratiPojedinacnog(item.id)}
+                  >
+                    + Vrati u listu
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="modal-footer-bar">
+              <button
+                type="button"
+                className="btn-filter-reset"
+                onClick={() => setOdbijeniModalOtvoren(false)}
+              >
+                Zatvori
+              </button>
+              <button type="button" className="btn-filter-apply" onClick={vratiSveOdbijene}>
+                Vrati sve ({odbijeneStavke.length})
+              </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ULOGOVAN KORISNIK — SLIDE (PLACEHOLDER) */}
+      {user && viewMode === "slide" && (
+        <div className="bubble-card slide-placeholder-card">
+          <div className="slide-placeholder-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9.5 3.5L12 6l2.5-2.5" />
+              <rect x="4.5" y="9" width="6" height="11" rx="2" />
+              <rect x="13.5" y="9" width="6" height="11" rx="2" />
+            </svg>
+          </div>
+          <h2>Nismo još ovo uradili nažalost</h2>
+          <p className="subtitle" style={{ maxWidth: "420px", marginTop: "8px" }}>
+            Brzo listanje kartica (Slide režim) je u pripremi. Za sada koristi List prikaz levo za pretragu mentora, studenata i timova.
+          </p>
         </div>
       )}
     </div>
