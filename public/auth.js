@@ -93,12 +93,77 @@ async function domenPrimaPostu(email) {
   }
 }
 
+// ---------- SIGN UP: dodatna polja za mentora / studenta ----------
+// Liste dolaze iz opcije.js (iste kao filteri u pretrazi)
+function napraviCipove(kontejner, ime, vrednosti) {
+  kontejner.replaceChildren(...vrednosti.map(v => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = ime;
+    input.value = v;
+    const span = document.createElement("span");
+    span.textContent = v;
+    label.append(input, span);
+    return label;
+  }));
+}
+
+function napraviOpcije(select, prazno, vrednosti, natpis = v => v) {
+  const prva = new Option(prazno, "");
+  prva.disabled = true;
+  prva.selected = true;
+  select.replaceChildren(prva, ...vrednosti.map(v => new Option(natpis(v), String(v))));
+}
+
+function pripremiSignupFormu() {
+  const form = document.getElementById("signup-form");
+  if (!form || typeof SVI_PREDMETI === "undefined") return;
+
+  napraviCipove(document.getElementById("mentor-predmeti"), "predmeti", SVI_PREDMETI);
+  napraviCipove(document.getElementById("mentor-skole"), "skole", SVE_SKOLE);
+  napraviOpcije(document.getElementById("mentor-cena"), "Izaberi cenu po satu", PREDLOZENE_CENE,
+    c => `${c.toLocaleString("sr-RS")} RSD / h`);
+  napraviOpcije(document.getElementById("student-skola"), "Izaberi školu ili fakultet", SVE_SKOLE);
+
+  const prikaziPolja = () => {
+    const uloga = form.querySelector("input[name=uloga]:checked")?.value;
+    [["mentor-polja", "mentor"], ["student-polja", "student"]].forEach(([id, za]) => {
+      const blok = document.getElementById(id);
+      blok.hidden = uloga !== za;
+      // Sakrivena polja ne smeju da blokiraju slanje forme
+      blok.querySelectorAll("input, select").forEach(el => (el.disabled = blok.hidden));
+    });
+  };
+  form.querySelectorAll("input[name=uloga]").forEach(r => r.addEventListener("change", prikaziPolja));
+  prikaziPolja();
+}
+pripremiSignupFormu();
+
+function izabrano(form, ime) {
+  return [...form.querySelectorAll(`input[name=${ime}]:checked`)].map(i => i.value);
+}
+
 // ---------- SIGN UP ----------
 async function signUp(form) {
   const ime = form.ime.value.trim();
   const email = form.email.value.trim();
   const password = form.password.value;
   const uloga = form.uloga.value;
+
+  // Predmeti, škole i cena idu u Auth metapodatke; triger ih upisuje u tabelu "korisnik"
+  const dodatno = {};
+  if (uloga === "mentor") {
+    dodatno.predmeti = izabrano(form, "predmeti");
+    dodatno.skole = izabrano(form, "skole");
+    dodatno.cena_po_satu = Number(form.cena.value);
+    if (!dodatno.predmeti.length) return prikaziPoruku(form, "Izaberi bar jedan predmet koji predaješ.");
+    if (!dodatno.cena_po_satu) return prikaziPoruku(form, "Izaberi cenu časa.");
+    if (!dodatno.skole.length) return prikaziPoruku(form, "Izaberi bar jednu školu ili fakultet.");
+  } else if (uloga === "student") {
+    if (!form.skola.value) return prikaziPoruku(form, "Izaberi školu ili fakultet.");
+    dodatno.skole = [form.skola.value];
+  }
 
   if (!EMAIL_REGEX.test(email)) {
     return prikaziPoruku(form, "Email adresa nije ispravnog oblika.");
@@ -110,7 +175,7 @@ async function signUp(form) {
   const { data, error } = await db.auth.signUp({
     email,
     password,
-    options: { data: { ime, uloga } }
+    options: { data: { ime, uloga, ...dodatno } }
   });
 
   if (error) return prikaziPoruku(form, "Greška: " + error.message);

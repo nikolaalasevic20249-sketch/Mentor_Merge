@@ -19,12 +19,31 @@
       <input class="search-input" type="text" name="ime" placeholder="Ime i prezime" autocomplete="name" required>
       <input class="search-input" type="email" name="email" placeholder="Email" autocomplete="email" required>
       <input class="search-input" type="password" name="password" placeholder="Lozinka (najmanje 6 znakova)" autocomplete="new-password" minlength="6" required>
+
+      <!-- Samo za mentore (popunjava auth.js iz opcije.js) -->
+      <div id="mentor-polja" hidden>
+        <p class="field-label">Predmeti koje predaješ <span class="field-hint">(izaberi jedan ili više)</span></p>
+        <div class="chip-picker" id="mentor-predmeti"></div>
+
+        <p class="field-label">Cena časa</p>
+        <select class="search-input" name="cena" id="mentor-cena" required></select>
+
+        <p class="field-label">Škole / fakulteti na kojima predaješ <span class="field-hint">(jedan ili više)</span></p>
+        <div class="chip-picker" id="mentor-skole"></div>
+      </div>
+
+      <!-- Samo za studente -->
+      <div id="student-polja" hidden>
+        <p class="field-label">Škola / fakultet</p>
+        <select class="search-input" name="skola" id="student-skola" required></select>
+      </div>
       <p class="form-msg" role="alert"></p>
       <button class="btn" type="submit">Sign up</button>
     </form>
     <p>Imaš nalog? <a href="login.html">Login</a></p>
     <p><a href="index.html">Nazad na Home</a></p>
   </main>
+  <script src="opcije.js"></script>
   <script src="auth.js"></script>
 </body>
 </html>

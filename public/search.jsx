@@ -29,29 +29,7 @@ function normalizujTekst(str) {
     .replace(/đ/g, "dj");
 }
 
-const SVI_PREDMETI = [
-  "Matematika 1",
-  "Programiranje 1",
-  "Baze podataka",
-  "React & Web",
-  "Fizika",
-  "Engleski B2",
-  "Analiza",
-  "Algoritmi"
-];
-
-const SVE_SKOLE = [
-  "ETF Beograd",
-  "FON Beograd",
-  "PMF Beograd",
-  "RAF Beograd",
-  "Matematička gimnazija",
-  "FTN Novi Sad",
-  "Elektronski fakultet Niš",
-  "Prva beogradska gimnazija"
-];
-
-const PREDLOZENE_CENE = [1000, 1200, 1500, 1800, 2000];
+// SVI_PREDMETI, SVE_SKOLE i PREDLOZENE_CENE dolaze iz opcije.js (iste liste kao u signup formi)
 
 const DEMO_STAVKE = [
   {
@@ -201,11 +179,12 @@ function SearchApp() {
 
       const { data } = await db
         .from("korisnik")
-        .select("korisnik_id, ime_i_prezime, email, uloga, avatar_url")
+        .select("korisnik_id, ime_i_prezime, email, uloga, avatar_url, predmeti, skole, cena_po_satu")
         .neq("korisnik_id", ja.id)
         .limit(30);
 
-      const praviKorisnici = (data || []).map((k, idx) => {
+      // predmeti, skole i cena_po_satu se popunjavaju u signup formi (supabase/predmeti_i_timovi.sql)
+      const praviKorisnici = (data || []).map((k) => {
         const jeM = (k.uloga || "").toLowerCase() === "mentor";
         return {
           id: k.korisnik_id,
@@ -213,9 +192,9 @@ function SearchApp() {
           tip: jeM ? "mentor" : "student",
           ime: k.ime_i_prezime || k.email.split("@")[0],
           avatar_url: k.avatar_url || "",
-          predmeti: k.predmeti || (jeM ? ["Programiranje 1", "Matematika 1"] : ["Baze podataka"]),
-          naplata: k.prosecna_naplata || (jeM ? 1400 + idx * 200 : null),
-          skola: k.skola || (jeM ? "ETF Beograd" : "FON Beograd"),
+          predmeti: Array.isArray(k.predmeti) ? k.predmeti : [],
+          naplata: jeM && typeof k.cena_po_satu === "number" ? k.cena_po_satu : null,
+          skola: Array.isArray(k.skole) ? k.skole.join(", ") : "",
           detalji: jeM ? "Verifikovani mentor" : "Student",
           slobodan: true
         };
@@ -385,18 +364,15 @@ function SearchApp() {
     setOdbijeniModalOtvoren(false);
   }
 
-  function pridruziSeKodom(e) {
+  // Ulazak u tim kodom od 5 znakova (supabase/predmeti_i_timovi.sql -> zatrazi_ulazak_u_tim)
+  async function pridruziSeKodom(e) {
     e.preventDefault();
     const kod = privatniKod.trim().toUpperCase();
     if (!kod) return;
-    const nadjen = stavke.find((s) => s.tip === "tim" && s.kod === kod);
-    if (nadjen) {
-      prihvatiOsobu(nadjen);
-      alert(`Poslat je zahtev za tim "${nadjen.ime}" (${kod})!`);
-      setPrivatniKod("");
-    } else {
-      alert(`Nije pronađen tim sa kodom "${kod}". (Probaj #TIM-84)`);
-    }
+    const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_kod: kod });
+    if (error) return alert(error.message);
+    alert(`Zahtev za ulazak u tim sa kodom ${kod} je poslat. Admin tima treba da ga odobri.`);
+    setPrivatniKod("");
   }
 
   const brojAktivnihFiltera = [
@@ -483,7 +459,8 @@ function SearchApp() {
                     className="search-input code-join-input"
                     value={privatniKod}
                     onChange={(e) => setPrivatniKod(e.target.value)}
-                    placeholder="Kod tima (#TIM-84)"
+                    placeholder="Kod tima (5 znakova)"
+                    maxLength={6}
                   />
                   <button type="submit" className="btn-filter-apply">
                     Uđi kodom
@@ -817,7 +794,9 @@ function SearchApp() {
                       <td>
                         {item.tip === "mentor" ? (
                           <div>
-                            <span className="price-cell">{item.naplata} RSD / h</span>
+                            <span className="price-cell">
+                              {typeof item.naplata === "number" ? `${item.naplata} RSD / h` : "Cena nije navedena"}
+                            </span>
                             {razlikaCene !== null && (
                               <span className="price-diff-hint">
                                 {razlikaCene === 0

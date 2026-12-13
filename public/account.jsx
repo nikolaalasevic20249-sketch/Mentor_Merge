@@ -55,6 +55,7 @@ function AccountApp() {
   const [clanoviTima, setClanoviTima] = useState([]);
 
   const [prikaziKreiranjeTima, setPrikaziKreiranjeTima] = useState(false);
+  const [kodTima, setKodTima] = useState("");
   const [noviTimForm, setNoviTimForm] = useState({
     naziv: "",
     predmet: "",
@@ -70,58 +71,45 @@ function AccountApp() {
     setTimSlike(Array.isArray(timObj.slike) ? timObj.slike : []);
   }
 
-  // Učitaj tim korisnika (proverava da li je admin ili član)
+  // Učitaj tim korisnika: "admin" | "clan" | "ceka" (traži ulazak) | "nema"
+  // Student je u najviše jednom timu (supabase/predmeti_i_timovi.sql)
   async function ucitajStatusTima(userId) {
-    // 1. Proveri da li je korisnik ADMIN nekog tima
-    const { data: adminTimovi } = await db
-      .from("tim")
-      .select("*")
-      .eq("admin_id", userId)
-      .limit(1);
+    const { data: clanstvo } = await db
+      .from("tim_clan")
+      .select("tim_id, status")
+      .eq("korisnik_id", userId)
+      .limit(1)
+      .maybeSingle();
 
-    if (adminTimovi && adminTimovi.length > 0) {
-      setStatusTima("admin");
-      postaviPodatkeTima(adminTimovi[0]);
-      await ucitajClanove(adminTimovi[0].tim_id);
+    const { data: timPodaci } = clanstvo
+      ? await db.from("tim").select("*").eq("tim_id", clanstvo.tim_id).maybeSingle()
+      : { data: null };
+
+    if (!timPodaci) {
+      setStatusTima("nema");
+      setMojTim(null);
+      setTimParagrafi([]);
+      setTimSlike([]);
+      setClanoviTima([]);
       return;
     }
 
-    // 2. Proveri da li je korisnik ČLAN nekog tima
-    const { data: clanstvo } = await db
-      .from("tim_clan")
-      .select("tim_id")
-      .eq("korisnik_id", userId)
-      .limit(1);
-
-    if (clanstvo && clanstvo.length > 0) {
-      const { data: timPodaci } = await db
-        .from("tim")
-        .select("*")
-        .eq("tim_id", clanstvo[0].tim_id)
-        .single();
-
-      if (timPodaci) {
-        setStatusTima("clan");
-        postaviPodatkeTima(timPodaci);
-        await ucitajClanove(timPodaci.tim_id);
-        return;
-      }
-    }
-
-    // 3. Korisnik nema tim
-    setStatusTima("nema");
-    setMojTim(null);
-    setTimParagrafi([]);
-    setTimSlike([]);
-    setClanoviTima([]);
+    setStatusTima(timPodaci.admin_id === userId ? "admin" : clanstvo.status === "ceka" ? "ceka" : "clan");
+    postaviPodatkeTima(timPodaci);
+    if (clanstvo.status === "clan") await ucitajClanove(timPodaci.tim_id);
+    else setClanoviTima([]);
   }
 
+  // Članovi i zahtevi za ulazak, sa imenima iz tabele "profil"
   async function ucitajClanove(timId) {
-    const { data } = await db
-      .from("tim_clan")
-      .select("korisnik_id, profil(ime, uloga)")
-      .eq("tim_id", timId);
-    if (data) setClanoviTima(data);
+    const { data } = await db.from("tim_clan").select("korisnik_id, status").eq("tim_id", timId);
+    const clanovi = data || [];
+    const ids = clanovi.map((c) => c.korisnik_id).filter(Boolean);
+    const { data: profili } = ids.length
+      ? await db.from("profil").select("id, ime").in("id", ids)
+      : { data: [] };
+    const imena = new Map((profili || []).map((p) => [p.id, p.ime]));
+    setClanoviTima(clanovi.map((c) => ({ ...c, ime: imena.get(c.korisnik_id) || "Bez imena" })));
   }
 
   // 1. UČITAVANJE PODATAKA IZ TABELA "profil" I "tim" PRI OTVARANJU STRANICE
@@ -259,16 +247,13 @@ function AccountApp() {
     setCuvanjeUToku(true);
     const pocetniParagrafi = noviTimForm.opis.trim() ? [noviTimForm.opis.trim()] : [];
 
-    const { error } = await db
-      .from("tim")
-      .insert({
-        admin_id: user.id,
-        naziv: noviTimForm.naziv.trim(),
-        predmet: noviTimForm.predmet.trim() || "Opšte",
-        vidljivost: noviTimForm.vidljivost,
-        opis: JSON.stringify(pocetniParagrafi),
-        slike: []
-      });
+    // Baza pravi tim, upisuje admina kao člana i dodeljuje kod od 5 znakova
+    const { error } = await db.rpc("napravi_tim", {
+      p_naziv: noviTimForm.naziv.trim(),
+      p_predmet: noviTimForm.predmet.trim() || null,
+      p_opis: JSON.stringify(pocetniParagrafi),
+      p_privatan: noviTimForm.vidljivost === "Private"
+    });
 
     setCuvanjeUToku(false);
     if (error) {
@@ -287,16 +272,14 @@ function AccountApp() {
     setCuvanjeUToku(true);
     const cistiTimParagrafi = timParagrafi.map((p) => p.trim()).filter(Boolean);
 
-    const { error } = await db
-      .from("tim")
-      .update({
-        naziv: mojTim.naziv,
-        predmet: mojTim.predmet,
-        vidljivost: mojTim.vidljivost,
-        opis: JSON.stringify(cistiTimParagrafi),
-        slike: timSlike
-      })
-      .eq("tim_id", mojTim.tim_id);
+    const { error } = await db.rpc("sacuvaj_tim", {
+      p_tim: mojTim.tim_id,
+      p_naziv: mojTim.naziv || "",
+      p_predmet: mojTim.predmet || null,
+      p_vidljivost: mojTim.vidljivost || "Public",
+      p_opis: JSON.stringify(cistiTimParagrafi),
+      p_slike: timSlike
+    });
 
     setCuvanjeUToku(false);
     if (error) {
@@ -310,20 +293,43 @@ function AccountApp() {
   // Admin briše tim
   async function obrisiTim() {
     if (!mojTim || !confirm("Da li sigurno želiš da obrišeš ovaj tim?")) return;
-    const { error } = await db.from("tim").delete().eq("tim_id", mojTim.tim_id);
-    if (!error) await ucitajStatusTima(user.id);
+    const { error } = await db.rpc("obrisi_tim", { p_tim: mojTim.tim_id });
+    if (error) return alert(error.message);
+    await ucitajStatusTima(user.id);
   }
 
-  // Član napušta tim
+  // Član napušta tim (ili student povlači zahtev za ulazak)
   async function napustiTim() {
-    if (!mojTim || !confirm("Da li želiš da napustiš tim?")) return;
-    const { error } = await db
-      .from("tim_clan")
-      .delete()
-      .eq("tim_id", mojTim.tim_id)
-      .eq("korisnik_id", user.id);
-    if (!error) await ucitajStatusTima(user.id);
+    const pitanje = statusTima === "ceka" ? "Da li želiš da povučeš zahtev za ulazak?" : "Da li želiš da napustiš tim?";
+    if (!mojTim || !confirm(pitanje)) return;
+    const { error } = await db.rpc("napusti_tim", { p_tim: mojTim.tim_id });
+    if (error) return alert(error.message);
+    await ucitajStatusTima(user.id);
   }
+
+  // Ulazak u tim kodom (javni ili privatni); admin tima zatim odobrava
+  async function udjiKodom(e) {
+    e.preventDefault();
+    const kod = kodTima.trim().toUpperCase();
+    if (!kod) return;
+    setCuvanjeUToku(true);
+    const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_kod: kod });
+    setCuvanjeUToku(false);
+    if (error) return alert(error.message);
+    setKodTima("");
+    await ucitajStatusTima(user.id);
+  }
+
+  // Admin: odobri / odbij zahtev ili izbaci člana
+  async function upravljajClanom(fn, studentId) {
+    if (fn === "ukloni_clana" && !confirm("Da li sigurno?")) return;
+    const { error } = await db.rpc(fn, { p_tim: mojTim.tim_id, p_student: studentId });
+    if (error) return alert(error.message);
+    await ucitajClanove(mojTim.tim_id);
+  }
+
+  const primljeniClanovi = clanoviTima.filter((c) => c.status === "clan");
+  const zahteviZaUlazak = clanoviTima.filter((c) => c.status === "ceka");
 
   function skrolujDoTima() {
     timSekcijaRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -386,7 +392,13 @@ function AccountApp() {
                   </button>
                 )}
 
-                {statusTima === "nema" && (
+                {statusTima === "ceka" && mojTim && (
+                  <button type="button" className="tag-pill" onClick={skrolujDoTima} style={{ cursor: "pointer" }}>
+                    ⏳ Čeka odobrenje: {mojTim.naziv}
+                  </button>
+                )}
+
+                {statusTima === "nema" && !jeMentor && (
                   <>
                     <a
                       href="search.html"
@@ -502,12 +514,17 @@ function AccountApp() {
               />
 
               <label className="field-label">Predmet</label>
-              <input
-                type="text"
+              <select
                 className="bubble-input"
                 value={mojTim.predmet || ""}
                 onChange={(e) => setMojTim({ ...mojTim, predmet: e.target.value })}
-              />
+              >
+                <option value="">Izaberi predmet</option>
+                {/* stari tim može imati predmet koji nije na listi */}
+                {[...new Set([...(mojTim.predmet ? [mojTim.predmet] : []), ...SVI_PREDMETI])].map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
 
               <label className="field-label">Vidljivost</label>
               <select
@@ -578,11 +595,44 @@ function AccountApp() {
               </div>
 
               <div className="info-row" style={{ marginTop: "14px" }}>
-                <span className="info-label">Članovi tima ({clanoviTima.length + 1})</span>
-                <span className="info-value">
-                  {ime} (Admin){clanoviTima.map((c) => `, ${c.profil?.ime || "Član"}`).join("")}
-                </span>
+                <span className="info-label">Kod tima</span>
+                <span className="info-value"><strong>{mojTim.kod_tima || "—"}</strong></span>
               </div>
+              <p className="subtitle">
+                Pošalji kod studentima koje želiš u timu.
+                {mojTim.vidljivost === "Private" ? " Privatnom timu se pristupa samo kodom." : ""}
+              </p>
+
+              <h3 style={{ marginTop: "14px" }}>Članovi tima ({primljeniClanovi.length})</h3>
+              {primljeniClanovi.map((c) => (
+                <div key={c.korisnik_id} className="info-row">
+                  <span className="info-label">{c.ime}{c.korisnik_id === user.id ? " (Admin)" : ""}</span>
+                  {c.korisnik_id !== user.id && (
+                    <button type="button" className="remove-item-btn" onClick={() => upravljajClanom("ukloni_clana", c.korisnik_id)}>
+                      Izbaci
+                    </button>
+                  )}
+                </div>
+              ))}
+
+              {zahteviZaUlazak.length > 0 && (
+                <>
+                  <h3 style={{ marginTop: "14px" }}>Zahtevi za ulazak ({zahteviZaUlazak.length})</h3>
+                  {zahteviZaUlazak.map((c) => (
+                    <div key={c.korisnik_id} className="info-row">
+                      <span className="info-label">{c.ime}</span>
+                      <span style={{ display: "flex", gap: "8px" }}>
+                        <button type="button" className="tag-pill" onClick={() => upravljajClanom("odobri_clana", c.korisnik_id)}>
+                          Odobri
+                        </button>
+                        <button type="button" className="remove-item-btn" onClick={() => upravljajClanom("ukloni_clana", c.korisnik_id)}>
+                          Odbij
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
 
               <div className="account-actions-row" style={{ marginTop: "14px", display: "flex", gap: "10px" }}>
                 <button type="button" className="btn" onClick={sacuvajPostavkeTima} disabled={cuvanjeUToku}>
@@ -605,6 +655,7 @@ function AccountApp() {
               <div className="info-row"><span className="info-label">Naziv tima</span><span className="info-value">{mojTim.naziv}</span></div>
               <div className="info-row"><span className="info-label">Predmet</span><span className="info-value">{mojTim.predmet}</span></div>
               <div className="info-row"><span className="info-label">Vidljivost</span><span className="info-value">{mojTim.vidljivost}</span></div>
+              <div className="info-row"><span className="info-label">Kod tima</span><span className="info-value"><strong>{mojTim.kod_tima || "—"}</strong></span></div>
 
               <div className="bubble-card-header" style={{ marginTop: "16px" }}>
                 <h3>Opis i projekti tima</h3>
@@ -632,9 +683,11 @@ function AccountApp() {
               </div>
 
               <div className="info-row" style={{ marginTop: "14px" }}>
-                <span className="info-label">Članovi ({clanoviTima.length + 1})</span>
+                <span className="info-label">Članovi ({primljeniClanovi.length})</span>
                 <span className="info-value">
-                  Admin + {clanoviTima.map((c) => c.profil?.ime || "Član").join(", ")}
+                  {primljeniClanovi
+                    .map((c) => c.ime + (c.korisnik_id === mojTim.admin_id ? " (Admin)" : ""))
+                    .join(", ")}
                 </span>
               </div>
               <div style={{ marginTop: "14px" }}>
@@ -645,8 +698,35 @@ function AccountApp() {
             </div>
           )}
 
-          {/* OPCIJA C: NEMA TIM (Pretraga ili kreiranje novog tima) */}
-          {statusTima === "nema" && (
+          {/* OPCIJA D: ČEKA ODOBRENJE ZA ULAZAK */}
+          {statusTima === "ceka" && mojTim && (
+            <div>
+              <div className="bubble-card-header">
+                <h2>Tim: {mojTim.naziv}</h2>
+                <span className="mini-hint">Čeka odobrenje</span>
+              </div>
+              <p className="subtitle" style={{ marginBottom: "14px" }}>
+                Poslao si zahtev za ulazak. Kad te admin primi, ovde ćeš videti ceo tim.
+              </p>
+              <button type="button" className="remove-item-btn" onClick={napustiTim}>
+                Povuci zahtev
+              </button>
+            </div>
+          )}
+
+          {/* OPCIJA C: NEMA TIM (ulazak kodom, pretraga ili kreiranje novog tima) */}
+          {statusTima === "nema" && jeMentor && (
+            <div>
+              <div className="bubble-card-header">
+                <h2>Timovi</h2>
+              </div>
+              <p className="subtitle">
+                Mentori ne ulaze u tim kodom. Tim ti šalje match, a kad ga prihvatiš u inboxu, postaješ mentor tima.
+              </p>
+            </div>
+          )}
+
+          {statusTima === "nema" && !jeMentor && (
             <div>
               <div className="bubble-card-header">
                 <h2>Tim</h2>
@@ -656,10 +736,26 @@ function AccountApp() {
               {!prikaziKreiranjeTima ? (
                 <div>
                   <p className="subtitle" style={{ marginBottom: "14px" }}>
-                    Trenutno nisi u timu. Pronađi postojeći tim na pretrazi ili napravi svoj tim i postani admin.
+                    Uđi u tim pomoću koda, pronađi javni tim na pretrazi ili napravi svoj tim i postani admin.
                   </p>
+
+                  <form onSubmit={udjiKodom} style={{ display: "flex", gap: "10px", marginBottom: "14px" }}>
+                    <input
+                      type="text"
+                      className="bubble-input"
+                      style={{ marginBottom: 0, textTransform: "uppercase", letterSpacing: "3px" }}
+                      placeholder="Kod tima (5 znakova)"
+                      maxLength={6}
+                      value={kodTima}
+                      onChange={(e) => setKodTima(e.target.value)}
+                    />
+                    <button type="submit" className="btn" disabled={cuvanjeUToku || !kodTima.trim()}>
+                      Uđi kodom
+                    </button>
+                  </form>
+
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                    <a href="search.html" className="btn">Nađi tim na Search-u</a>
+                    <a href="search.html" className="btn btn-bubble-soft">Nađi tim na Search-u</a>
                     <button type="button" className="btn btn-bubble-soft" onClick={() => setPrikaziKreiranjeTima(true)}>
                       + Napravi novi tim
                     </button>
@@ -678,13 +774,16 @@ function AccountApp() {
                   />
 
                   <label className="field-label">Predmet / Oblast</label>
-                  <input
-                    type="text"
+                  <select
                     className="bubble-input"
-                    placeholder="npr. Programiranje, Matematika..."
                     value={noviTimForm.predmet}
                     onChange={(e) => setNoviTimForm({ ...noviTimForm, predmet: e.target.value })}
-                  />
+                  >
+                    <option value="">Izaberi predmet</option>
+                    {SVI_PREDMETI.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
 
                   <label className="field-label">Vidljivost</label>
                   <select
@@ -692,9 +791,10 @@ function AccountApp() {
                     value={noviTimForm.vidljivost}
                     onChange={(e) => setNoviTimForm({ ...noviTimForm, vidljivost: e.target.value })}
                   >
-                    <option value="Public">Public</option>
-                    <option value="Private">Private</option>
+                    <option value="Public">Public (vidljiv u pretrazi, ulazi se i kodom)</option>
+                    <option value="Private">Private (ulazi se samo kodom)</option>
                   </select>
+                  <p className="subtitle">Tim automatski dobija kod od 5 znakova koji deliš sa članovima.</p>
 
                   <label className="field-label">Početni opis tima</label>
                   <textarea

@@ -160,6 +160,18 @@ p { margin-bottom: 10px; }
 }
 .code-input { text-align: center; font-size: 26px; letter-spacing: 10px; }
 
+/* Izbor više opcija (predmeti, škole) */
+.chip-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip-picker input { display: none; }
+.chip-picker span {
+  display: inline-block; padding: 8px 12px;
+  background: var(--bg-dominant); border: 1.5px solid var(--border-card);
+  border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--text-secondary); cursor: pointer;
+}
+.chip-picker input:checked + span { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.field-hint { font-weight: 500; color: var(--text-secondary); font-size: 13px; }
+select.search-input { cursor: pointer; }
+
 /* Modali */
 .modal-backdrop {
   position: fixed; inset: 0;
