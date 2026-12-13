@@ -209,8 +209,8 @@ begin
   return tid;
 end $$;
 
--- Student traži ulazak: kodom u bilo koji tim, bez koda samo u javni tim (po id-u).
--- Admin tima zatim odobrava ili odbija (inbox ili Nalog).
+-- Student ulazi u tim: kodom u bilo koji tim, bez koda samo u javni tim (po id-u).
+-- Javni tim: odmah je član. Privatni tim: šalje zahtev, admin odobrava ili odbija (inbox ili Nalog).
 create or replace function public.zatrazi_ulazak_u_tim(p_tim uuid default null, p_kod text default null)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -238,6 +238,21 @@ begin
     raise exception 'Već si u drugom timu (ili čekaš odobrenje). Napusti ga pre ulaska u novi.';
   end if;
 
+  -- JAVNI tim: student odmah postaje član (bez odobrenja), admin dobija obaveštenje
+  if t.vidljivost is distinct from 'Private' then
+    insert into tim_clan (tim_id, korisnik_id, status, pridruzen_at) values (t.tim_id, ja, 'clan', now());
+    if t.razgovor_id is not null then
+      insert into razgovor_clan (razgovor_id, korisnik_id) values (t.razgovor_id, ja)
+      on conflict do nothing;
+    end if;
+    insert into obavestenje (korisnik_id, tip, tekst, osoba_id, tim_id, razgovor_id)
+    values (t.admin_id, 'tim',
+            format('%s se pridružio timu „%s“.', ime_ili(ja), t.naziv),
+            ja, t.tim_id, t.razgovor_id);
+    return t.tim_id;
+  end if;
+
+  -- PRIVATNI tim: zahtev, admin odobrava ili odbija (inbox ili Nalog)
   insert into tim_clan (tim_id, korisnik_id, status) values (t.tim_id, ja, 'ceka');
 
   insert into obavestenje (korisnik_id, tip, tekst, osoba_id, tim_id)

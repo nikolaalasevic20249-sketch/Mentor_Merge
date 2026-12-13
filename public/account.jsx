@@ -970,7 +970,7 @@ function AccountTima({
                       onClick={() => setNoviTimForm({ ...noviTimForm, vidljivost: "Public" })}
                     >
                       <strong>Public</strong>
-                      <span>Vidljiv u pretrazi, svako može da zatraži ulazak.</span>
+                      <span>Vidljiv u pretrazi, svako može odmah da se pridruži.</span>
                     </button>
                     <button
                       type="button"
@@ -978,7 +978,7 @@ function AccountTima({
                       onClick={() => setNoviTimForm({ ...noviTimForm, vidljivost: "Private" })}
                     >
                       <strong>Private</strong>
-                      <span>Ulazak moguć isključivo pomoću 6-cifrenog koda tima.</span>
+                      <span>Ulazak samo pomoću koda tima, uz tvoje odobrenje.</span>
                     </button>
                   </div>
 

@@ -12,7 +12,8 @@ Svaki fajl se pokreće u Supabase → SQL Editor (ceo fajl odjednom).
 | 5 | `predmeti_i_timovi.sql` | Škola / predmeti / cena na profilu, kod tima od 5 znakova |
 | 6 | `match_obostrano.sql` | Lajk u oba smera (student ↔ mentor, tim ↔ mentor) |
 | 7 | `skriveni.sql` | Uklonjeni korisnici i timovi u pretrazi ostaju skriveni (čuva se u bazi) |
-| 8 (opciono) | `test_korisnici.sql` | 50 test korisnika (lozinka `Test1234!`) i 8 timova |
+| 8 | `javni_timovi.sql` | U javni tim se ulazi odmah, u privatni i dalje preko zahteva |
+| 9 (opciono) | `test_korisnici.sql` | 50 test korisnika (lozinka `Test1234!`) i 8 timova |
 
 Ako se neki raniji fajl pokrene ponovo, posle njega ponovo pokrenite i sve fajlove koji dolaze iza njega.
 

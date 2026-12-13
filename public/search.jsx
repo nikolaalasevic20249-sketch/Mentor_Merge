@@ -539,7 +539,7 @@ function SearchApp() {
           };
     }
 
-    // 2. STUDENT gleda TIM — šalje zahtev adminu tima ("Poveži se"), pa čeka odobrenje
+    // 2. STUDENT gleda TIM — javnom se odmah pridružuje; u privatni se ulazi kodom (uz odobrenje admina)
     if (item.praviTim && !jaSamMentor) {
       const clanstvo = mojaClanstva[item.id];
       if (clanstvo === "clan") {
@@ -558,8 +558,8 @@ function SearchApp() {
       }
       return {
         vrsta: "dugme",
-        tekst: "Poveži se",
-        naslov: "Pošalji zahtev adminu tima"
+        tekst: "Pridruži se",
+        naslov: "Javni tim: odmah postaješ član"
       };
     }
 
@@ -606,7 +606,7 @@ function SearchApp() {
 
     setRadiNa(item.id);
     try {
-      // Student šalje zahtev adminu tima da uđe u tim
+      // Student ulazi u javni tim (odmah je član)
       if (item.praviTim && !jaSamMentor) {
         const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: item.id });
         if (error) {
