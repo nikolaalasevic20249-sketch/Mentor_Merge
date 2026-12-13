@@ -20,6 +20,11 @@
 --    napusti_tim(p_tim)                      član tima
 --
 --  Pokreni ceo fajl jednom u Supabase -> SQL Editor. Može se pokrenuti više puta.
+--
+--  NAPOMENA: neke funkcije odavde su kasnije zamenjene novijim verzijama:
+--    napravi_tim, zatrazi_ulazak_u_tim               -> predmeti_i_timovi.sql
+--    posalji_match, odgovori_na_match, na_novi_match -> match_obostrano.sql
+--  Ako ponovo pokreneš ovaj fajl, posle njega pokreni i ta dva fajla (tim redom).
 -- =====================================================================
 
 
@@ -290,6 +295,8 @@ end $$;
 -- 7. MATCH
 -- ---------------------------------------------------------------------
 -- Student (p_tim = null) ili admin tima (p_tim = id tima) šalje match mentoru
+-- (novija verzija u match_obostrano.sql ima drugačije parametre, pa je prvo brišemo)
+drop function if exists public.posalji_match(uuid, uuid);
 create or replace function public.posalji_match(p_mentor uuid, p_tim uuid default null)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare

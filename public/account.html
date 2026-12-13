@@ -26,6 +26,17 @@
   </nav>
 
   <script src="opcije.js"></script>
+  <script>
+    // Povezane aplikacije: ako povezivanje sa Google/GitHub/... ne uspe (ili se otkaže), greška stiže u adresi.
+    // Sklanja se PRE auth.js, jer bi je Supabase protumačio kao neuspelu prijavu i odjavio korisnika.
+    (function () {
+      var p = new URLSearchParams(location.search + "&" + location.hash.replace(/^#/, ""));
+      if (p.get("error_description") && !p.get("access_token")) {
+        window.GRESKA_POVEZIVANJA = { kod: p.get("error_code") || p.get("error") || "", opis: p.get("error_description") };
+        history.replaceState(null, "", location.pathname + "#aplikacije");
+      }
+    })();
+  </script>
   <script src="auth.js"></script>
   <script type="text/babel" src="account.jsx"></script>
 </body>

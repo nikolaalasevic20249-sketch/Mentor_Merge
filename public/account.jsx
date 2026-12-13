@@ -36,6 +36,201 @@ function parsirajParagrafe(vrednost, podrazumevano = []) {
   }
 }
 
+// ===== POVEZANE APLIKACIJE =====
+// Spoljni nalozi (Google, Microsoft/Teams, GitHub...) se povezuju preko Supabase Auth (linkIdentity),
+// a linkovi za video pozive (Meet, Teams, Zoom) se čuvaju u user_metadata.pozivi.
+// Liste SPOLJNI_NALOZI i APLIKACIJE_ZA_POZIV su u opcije.js.
+const KLJUC_POVEZIVANJA = "mm_povezivanje"; // koji provajder se povezuje (preživi odlazak na Google, GitHub...)
+
+function porukaGreskePovezivanja(greska, naziv) {
+  const tekst = `${greska?.code || ""} ${greska?.message || ""}`;
+  if (/manual.?linking/i.test(tekst)) {
+    return "Povezivanje naloga nije uključeno u Supabase-u: Authentication → Sign In / Providers → „Allow manual linking“.";
+  }
+  if (/provider is not enabled|unsupported provider/i.test(tekst)) {
+    return `${naziv} još nije podešen u Supabase-u (Authentication → Sign In / Providers → ${naziv}).`;
+  }
+  if (/identity_already_exists|already linked/i.test(tekst)) {
+    return `Ovaj ${naziv} nalog je već povezan sa drugim MentorMatch nalogom.`;
+  }
+  if (/single_identity|at least 1 identity/i.test(tekst)) {
+    return "To je jedini način prijave na tvoj nalog, pa ta veza ne može da se prekine.";
+  }
+  if (/access_denied/i.test(tekst)) return `Povezivanje sa ${naziv} je otkazano.`;
+  return `${naziv}: ${greska?.message || "nepoznata greška"}`;
+}
+
+function opisIdentiteta(identitet) {
+  const d = identitet.identity_data || {};
+  return d.email || d.user_name || d.preferred_username || d.full_name || d.name || "";
+}
+
+function PovezaneAplikacije({ user }) {
+  const [identiteti, setIdentiteti] = useState(null); // null = učitava se
+  const [radi, setRadi] = useState("");               // provajder koji se upravo povezuje ili odvezuje
+  const [poruka, setPoruka] = useState(null);         // { tekst, greska }
+  const [pozivi, setPozivi] = useState(() => {
+    const sacuvano = user.user_metadata?.pozivi || {};
+    return Object.fromEntries(
+      APLIKACIJE_ZA_POZIV.map((a) => [a.id, typeof sacuvano[a.id] === "string" ? sacuvano[a.id] : ""])
+    );
+  });
+  const [cuvaPozive, setCuvaPozive] = useState(false);
+  const sekcijaRef = useRef(null);
+
+  async function ucitajIdentitete() {
+    const { data, error } = await db.auth.getUserIdentities();
+    if (error) {
+      setIdentiteti([]);
+      setPoruka({ tekst: "Povezani nalozi nisu učitani: " + error.message, greska: true });
+      return [];
+    }
+    const lista = data?.identities || [];
+    setIdentiteti(lista);
+    return lista;
+  }
+
+  useEffect(() => {
+    (async () => {
+      const lista = await ucitajIdentitete();
+
+      // Povratak sa stranice provajdera posle povezivanja
+      const provider = sessionStorage.getItem(KLJUC_POVEZIVANJA);
+      sessionStorage.removeItem(KLJUC_POVEZIVANJA);
+      const naziv = SPOLJNI_NALOZI.find((n) => n.provider === provider)?.naziv || "Spoljni nalog";
+      const greska = window.GRESKA_POVEZIVANJA; // account.html je skloni iz adrese pre nego što je Supabase vidi
+      if (greska) {
+        setPoruka({ tekst: porukaGreskePovezivanja({ code: greska.kod, message: greska.opis }, naziv), greska: true });
+      } else if (provider && lista.some((i) => i.provider === provider)) {
+        setPoruka({ tekst: `✓ ${naziv} je povezan sa tvojim nalogom.`, greska: false });
+      }
+
+      if (provider || greska || location.hash === "#aplikacije") {
+        setTimeout(() => sekcijaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+      }
+    })();
+  }, []);
+
+  async function povezi(n) {
+    setPoruka(null);
+    setRadi(n.provider);
+    sessionStorage.setItem(KLJUC_POVEZIVANJA, n.provider);
+    const { error } = await db.auth.linkIdentity({
+      provider: n.provider,
+      // Bez # u adresi: Supabase dodaje svoje podatke posle #
+      options: { redirectTo: location.origin + location.pathname, ...(n.scopes ? { scopes: n.scopes } : {}) }
+    });
+    // Ako je uspelo, pregledač već prelazi na stranicu provajdera
+    if (error) {
+      sessionStorage.removeItem(KLJUC_POVEZIVANJA);
+      setRadi("");
+      setPoruka({ tekst: porukaGreskePovezivanja(error, n.naziv), greska: true });
+    }
+  }
+
+  async function odvezi(identitet, n) {
+    if (!confirm(`Prekinuti vezu sa nalogom ${n.naziv}?`)) return;
+    setPoruka(null);
+    setRadi(n.provider);
+    const { error } = await db.auth.unlinkIdentity(identitet);
+    setRadi("");
+    if (error) return setPoruka({ tekst: porukaGreskePovezivanja(error, n.naziv), greska: true });
+    await ucitajIdentitete();
+    setPoruka({ tekst: `Veza sa nalogom ${n.naziv} je prekinuta.`, greska: false });
+  }
+
+  async function sacuvajPozive(e) {
+    e.preventDefault();
+    const cisti = {};
+    for (const a of APLIKACIJE_ZA_POZIV) {
+      const link = (pozivi[a.id] || "").trim();
+      if (!link) continue;
+      if (!a.obrazac.test(link)) {
+        return setPoruka({ tekst: `Link za ${a.naziv} nije ispravan. Primer: ${a.primer}`, greska: true });
+      }
+      cisti[a.id] = link;
+    }
+
+    setCuvaPozive(true);
+    const { error } = await db.auth.updateUser({ data: { pozivi: cisti } });
+    setCuvaPozive(false);
+    if (error) return setPoruka({ tekst: "Linkovi nisu sačuvani: " + error.message, greska: true });
+
+    setPozivi(Object.fromEntries(APLIKACIJE_ZA_POZIV.map((a) => [a.id, cisti[a.id] || ""])));
+    setPoruka({ tekst: "✓ Linkovi za pozive su sačuvani. U Inboxu ih šalješ dugmetom 📹.", greska: false });
+  }
+
+  return (
+    <section className="bubble-card" id="aplikacije" ref={sekcijaRef}>
+      <div className="bubble-card-header">
+        <h2>Povezane aplikacije</h2>
+      </div>
+      <p className="subtitle">
+        Poveži spoljne naloge sa svojim MentorMatch nalogom. Posle toga možeš da se prijaviš i preko njih.
+      </p>
+
+      {poruka && (
+        <p className={`app-poruka ${poruka.greska ? "greska" : ""}`} role="status">{poruka.tekst}</p>
+      )}
+
+      <div className="app-lista">
+        {SPOLJNI_NALOZI.map((n) => {
+          const identitet = (identiteti || []).find((i) => i.provider === n.provider);
+          const opis = identitet ? opisIdentiteta(identitet) : "";
+          return (
+            <div className="app-row" key={n.provider}>
+              <div className="app-logo" style={{ background: n.boja }} aria-hidden="true">{n.naziv[0]}</div>
+              <div className="app-info">
+                <strong>{n.naziv}</strong>
+                <span>{identitet ? `✓ Povezano${opis ? ` • ${opis}` : ""}` : n.opis}</span>
+              </div>
+              {identiteti === null ? (
+                <span className="app-status">…</span>
+              ) : identitet ? (
+                <button type="button" className="remove-item-btn" disabled={!!radi} onClick={() => odvezi(identitet, n)}>
+                  {radi === n.provider ? "…" : "Prekini vezu"}
+                </button>
+              ) : (
+                <button type="button" className="btn app-btn" disabled={!!radi} onClick={() => povezi(n)}>
+                  {radi === n.provider ? "Otvaram…" : "Poveži"}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <h3 className="app-podnaslov">Linkovi za video pozive</h3>
+      <p className="subtitle">
+        Sačuvaj svoj stalni link za sastanak. U Inboxu ga dugmetom 📹 šalješ u razgovor sa mentorom, studentom ili timom.
+      </p>
+      <form onSubmit={sacuvajPozive}>
+        {APLIKACIJE_ZA_POZIV.map((a) => (
+          <div key={a.id} className="poziv-polje">
+            <label className="field-label" htmlFor={`poziv-${a.id}`}>{a.naziv}</label>
+            <div className="poziv-unos">
+              <input
+                id={`poziv-${a.id}`}
+                type="url"
+                className="bubble-input"
+                placeholder={a.primer}
+                value={pozivi[a.id] || ""}
+                onChange={(e) => setPozivi({ ...pozivi, [a.id]: e.target.value })}
+              />
+              <a className="tag-pill" href={a.novi} target="_blank" rel="noopener noreferrer" title={`Napravi novi ${a.naziv} sastanak`}>
+                Napravi ↗
+              </a>
+            </div>
+          </div>
+        ))}
+        <button type="submit" className="btn" disabled={cuvaPozive}>
+          {cuvaPozive ? "Čuvanje…" : "Sačuvaj linkove"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
 function AccountApp() {
   const [user, setUser] = useState(undefined);
   const [editMode, setEditMode] = useState(false);
@@ -923,7 +1118,10 @@ function AccountApp() {
           )}
         </section>
 
-        {/* 4. Sačuvaj & Logout */}
+        {/* 4. Povezane aplikacije (Google, Microsoft/Teams, GitHub...) i linkovi za video pozive */}
+        <PovezaneAplikacije user={user} />
+
+        {/* 5. Sačuvaj & Logout */}
         <section className="bubble-card">
           <div className="account-actions-row">
             {editMode && (

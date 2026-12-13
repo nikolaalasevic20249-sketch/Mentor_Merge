@@ -86,6 +86,40 @@ const DEMO_STAVKE = [
   }
 ];
 
+// Stanje match-eva i timova za prijavljenog korisnika (supabase/match_obostrano.sql)
+//   stanje: ključ -> { status: "ceka" | "prihvacen" | "odbijen", jaPoslao }
+//           mentor gleda:  ključ = id studenta ili id tima
+//           student gleda: ključ = "idMentora|idTima" (u ime tima) ili "idMentora|ja" (lično)
+async function ucitajMatchStanje(ja) {
+  const jaSamMentor = (ja.user_metadata?.uloga || "").toLowerCase() === "mentor";
+  const [zahtevi, parovi, clanstva, timovi] = await Promise.all([
+    db.from("match_zahtev").select("mentor_id, student_id, tim_id, poslao_id, status"),
+    db.from("match_par").select("student_id, mentor_id"),
+    db.from("tim_clan").select("tim_id, status").eq("korisnik_id", ja.id),
+    jaSamMentor
+      ? Promise.resolve({ data: [] })
+      : db.from("tim").select("tim_id, naziv").eq("admin_id", ja.id).is("mentor_id", null)
+  ]);
+
+  const stanje = {};
+  (parovi.data || []).forEach((p) => {
+    if ((jaSamMentor ? p.mentor_id : p.student_id) !== ja.id) return;
+    stanje[jaSamMentor ? p.student_id : `${p.mentor_id}|ja`] = { status: "prihvacen", jaPoslao: false };
+  });
+  (zahtevi.data || []).forEach((z) => {
+    if (jaSamMentor ? z.mentor_id !== ja.id : !z.tim_id && z.student_id !== ja.id) return;
+    const kljuc = jaSamMentor ? z.student_id || z.tim_id : `${z.mentor_id}|${z.tim_id || "ja"}`;
+    if (stanje[kljuc]?.status === "prihvacen") return;
+    stanje[kljuc] = { status: z.status, jaPoslao: z.poslao_id === ja.id };
+  });
+
+  return {
+    stanje,
+    clanstva: Object.fromEntries((clanstva.data || []).map((c) => [c.tim_id, c.status])),
+    adminTimovi: timovi.data || []
+  };
+}
+
 const POCETNI_FILTERI = {
   kategorija: "sve",
   predmet: "",
@@ -119,7 +153,14 @@ function SearchApp() {
   const [stavke, setStavke] = useState(DEMO_STAVKE);
   const [ucitavaSe, setUcitavaSe] = useState(false);
   const [odbijeniIds, setOdbijeniIds] = useState([]);
-  const [prihvaceniIds, setPrihvaceniIds] = useState({});
+  const [prihvaceniIds, setPrihvaceniIds] = useState({}); // samo za demo stavke
+
+  // Pravo stanje iz baze (vidi ucitajMatchStanje)
+  const [matchStanje, setMatchStanje] = useState({});
+  const [mojaClanstva, setMojaClanstva] = useState({}); // tim_id -> "clan" | "ceka"
+  const [adminTimovi, setAdminTimovi] = useState([]);   // moji timovi bez mentora (za "šalji kao tim")
+  const [kaoTim, setKaoTim] = useState("");             // "" = lično, inače id tima
+  const [radiNa, setRadiNa] = useState(null);           // id stavke dok baza odgovara
 
   useEffect(() => {
     function zatvoriNaKlikVan(e) {
@@ -145,6 +186,13 @@ function SearchApp() {
         setUcitavaSe(false);
         return;
       }
+
+      // 0. Moji match-evi, zahtevi i timovi (da dugmad pokažu pravo stanje i posle osvežavanja)
+      const { stanje, clanstva, adminTimovi: mojiTimovi } = await ucitajMatchStanje(ja);
+      setMatchStanje(stanje);
+      setMojaClanstva(clanstva);
+      setAdminTimovi(mojiTimovi);
+      setKaoTim((prev) => (mojiTimovi.some((t) => t.tim_id === prev) ? prev : ""));
 
       // 1. Povuci sve profile iz tabele "profil" (osim trenutnog korisnika)
       //    skola, predmeti i cena_po_satu se popunjavaju u signup formi (supabase/predmeti_i_timovi.sql)
@@ -197,6 +245,8 @@ function SearchApp() {
         predmeti: t.predmet ? [t.predmet] : [],
         vidljivost: t.vidljivost || "Public",
         kod: t.kod_tima || "",
+        imaMentora: !!t.mentor_id,
+        razgovorId: t.razgovor_id || null, // grupni razgovor nastaje kad tim dobije mentora
         skola: t.skola || "—",
         // tim_clan sadrži i admina; zahtevi koji čekaju se ne broje
         detalji: `${(t.tim_clan || []).filter((c) => c.status === "clan").length} / ${t.max_clanova || 4} člana`,
@@ -328,35 +378,95 @@ function SearchApp() {
       });
   }, [stavke, odbijeniIds, aktivniFilteri, pretraga, sortPolje, sortSmer]);
 
+  const jaSamMentor = (user?.user_metadata?.uloga || "").toLowerCase() === "mentor";
+
+  // Gde vodi "Razgovor" posle prihvaćenog match-a: 1 na 1 sa osobom, ili grupni razgovor tima
+  function razgovorLink(item, razgovorId) {
+    if (razgovorId) return `inbox.html?razgovor=${encodeURIComponent(razgovorId)}`;
+    if (item.praviTim || (!jaSamMentor && kaoTim)) return "inbox.html";
+    return `inbox.html?sa=${encodeURIComponent(item.id)}`;
+  }
+
+  // Šta piše u koloni "Povezivanje": oznaka, link ka razgovoru, dugme ili ništa (null)
+  function stanjeZa(item) {
+    // Demo stavke rade samo lokalno, ne idu u bazu
+    if (!item.praviKorisnik && !item.praviTim) {
+      return prihvaceniIds[item.id]
+        ? { vrsta: "oznaka", tekst: item.tip === "tim" ? "✓ Član tima" : "✓ Zahtev poslat u Inbox" }
+        : { vrsta: "dugme", tekst: item.tip === "tim" ? "✓ Pridruži se" : "♥ Match", naslov: "Demo stavka (ne čuva se u bazi)" };
+    }
+
+    // Student i tim: ulazak u tim odobrava admin tima
+    if (item.praviTim && !jaSamMentor) {
+      const clanstvo = mojaClanstva[item.id];
+      if (clanstvo === "clan") {
+        return item.razgovorId
+          ? { vrsta: "link", tekst: "✓ Član tima • Razgovor", href: razgovorLink(item, item.razgovorId) }
+          : { vrsta: "oznaka", tekst: "✓ Član tima" };
+      }
+      if (clanstvo === "ceka") return { vrsta: "oznaka", tekst: "⏳ Čeka odobrenje admina" };
+      if (item.vidljivost === "Private") return { vrsta: "oznaka", tekst: "🔒 Ulaz samo kodom", klasa: "muted" };
+      return { vrsta: "dugme", tekst: "✓ Pridruži se", naslov: "Pošalji zahtev adminu tima" };
+    }
+
+    // Match postoji samo između mentora i studenta (ili tima)
+    if ((item.tip === "mentor") === jaSamMentor) return null;
+
+    const s = matchStanje[jaSamMentor ? item.id : `${item.id}|${kaoTim || "ja"}`];
+    if (s?.status === "prihvacen") {
+      return { vrsta: "link", tekst: "✓ Match • Razgovor", href: razgovorLink(item, item.razgovorId) };
+    }
+    if (s?.status === "odbijen") return { vrsta: "oznaka", tekst: "Match odbijen", klasa: "muted" };
+    if (s?.status === "ceka" && s.jaPoslao) return { vrsta: "oznaka", tekst: "⏳ Match poslat • čeka odgovor" };
+    if (s?.status === "ceka") {
+      return { vrsta: "dugme", tekst: "✓ Prihvati match", naslov: "Već ti je poslao/la match — prihvati i otvori razgovor" };
+    }
+    if (item.praviTim && item.imaMentora) return { vrsta: "oznaka", tekst: "Tim već ima mentora", klasa: "muted" };
+    return {
+      vrsta: "dugme",
+      tekst: "♥ Match",
+      naslov: "Pošalji match — dobiće obaveštenje u Inboxu i može da ga prihvati ili odbije"
+    };
+  }
+
   async function prihvatiOsobu(item) {
-    setPrihvaceniIds((prev) => ({ ...prev, [item.id]: true }));
+    // Demo stavke: samo lokalni prikaz
+    if (!item.praviKorisnik && !item.praviTim) {
+      setPrihvaceniIds((prev) => ({ ...prev, [item.id]: true }));
+      return;
+    }
+    if (!user || radiNa) return;
 
-    if (!user) return;
-    const jaSamMentor = (user.user_metadata?.uloga || "").toLowerCase() === "mentor";
-    const vrati = () => setPrihvaceniIds((prev) => { const k = { ...prev }; delete k[item.id]; return k; });
+    setRadiNa(item.id);
+    try {
+      // Student -> tim: zahtev za ulazak (admin tima odobrava u inboxu)
+      if (item.praviTim && !jaSamMentor) {
+        const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: item.id });
+        if (error) return alert(error.message);
+        alert(`Zahtev za ulazak u tim "${item.ime}" je poslat. Admin tima treba da ga odobri.`);
+        return;
+      }
 
-    // Pravi javni tim iz baze -> zahtev za ulazak (admin tima odobrava)
-    if (item.praviTim && item.vidljivost !== "Private") {
-      const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: item.id });
-      if (error) { vrati(); return alert(error.message); }
-      alert(`Zahtev za ulazak u tim "${item.ime}" je poslat. Admin tima treba da ga odobri.`);
+      // Match (supabase/match_obostrano.sql): primalac dobija obaveštenje i bira Prihvati / Odbij.
+      // Ako je druga strana već poslala match, ovo ga odmah prihvata i otvara razgovor.
+      const parametri = item.praviTim
+        ? { p_tim: item.id }                              // mentor -> tim
+        : jaSamMentor
+        ? { p_osoba: item.id }                            // mentor -> student
+        : { p_osoba: item.id, p_tim: kaoTim || null };    // student (lično ili u ime svog tima) -> mentor
+      const { data, error } = await db.rpc("posalji_match", parametri);
+      if (error) return alert(error.message);
+
+      if (data?.status === "prihvacen") {
+        if (confirm(`Match sa "${item.ime}" je prihvaćen i razgovor je otvoren. Otvoriti Razgovore?`)) {
+          location.href = razgovorLink(item, data.razgovor_id);
+        }
+      } else {
+        alert(`Match je poslat: ${item.ime} dobija obaveštenje u Inboxu i može da ga prihvati ili odbije.`);
+      }
+    } finally {
+      setRadiNa(null);
       osveziListu();
-      return;
-    }
-
-    // Student -> mentor: match zahtev (mentor ga prihvata u inboxu, supabase/matchovanje.sql)
-    if (item.praviKorisnik && item.tip === "mentor" && !jaSamMentor) {
-      const { error } = await db.rpc("posalji_match", { p_mentor: item.id });
-      if (error) { vrati(); return alert(error.message); }
-      alert(`Match je poslat mentoru ${item.ime}. Dobićeš obaveštenje kad odgovori.`);
-      return;
-    }
-
-    // Ostalo (npr. mentor -> student) za sada nema akciju u bazi:
-    // match šalju studenti, a mentor ga prihvata u inboxu.
-    if (item.praviKorisnik) {
-      vrati();
-      alert("Match šalju studenti i timovi. Kad ti neko pošalje match, prihvatićeš ga u inboxu.");
     }
   }
 
@@ -688,6 +798,23 @@ function SearchApp() {
                   Uklonjeni ({odbijeniIds.length}) • Vrati
                 </button>
               )}
+
+              {/* Admin tima bez mentora može da šalje match mentoru u ime tima */}
+              {!jaSamMentor && adminTimovi.length > 0 && (
+                <label className="match-kao-wrap">
+                  <span>Match mentoru šaljem kao:</span>
+                  <select
+                    className={`filter-select ${kaoTim ? "has-value" : ""}`}
+                    value={kaoTim}
+                    onChange={(e) => setKaoTim(e.target.value)}
+                  >
+                    <option value="">Ja lično</option>
+                    {adminTimovi.map((t) => (
+                      <option key={t.tim_id} value={t.tim_id}>Tim „{t.naziv}“</option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
 
             <div className="sort-inline-wrap">
@@ -754,7 +881,9 @@ function SearchApp() {
                 )}
 
                 {filtrirano.map((item) => {
-                  const vecPoslatZahtev = !!prihvaceniIds[item.id];
+                  const st = stanjeZa(item);
+                  // ✕ (skloni iz liste) samo dok veza ne postoji
+                  const mozeDaSkloni = !st || st.vrsta === "dugme" || st.klasa === "muted";
                   const razlikaCene =
                     item.tip === "mentor" && aktivnaCiljanaCena !== null && typeof item.naplata === "number"
                       ? Math.abs(item.naplata - aktivnaCiljanaCena)
@@ -833,33 +962,47 @@ function SearchApp() {
                         </div>
                       </td>
 
-                      {/* Kolona 5: Tvoj originalni UI za Prihvati / Odbij */}
+                      {/* Kolona 5: Match / ulazak u tim (stanje iz baze, vidi stanjeZa) */}
                       <td>
-                        {vecPoslatZahtev ? (
-                          <span className="pending-request-badge">
-                            {item.tip === "tim" ? "✓ Član tima" : "✓ Zahtev poslat u Inbox"}
-                          </span>
-                        ) : (
-                          <div className="decision-actions">
+                        <div className="decision-actions">
+                          {!st && <span className="muted-cell">—</span>}
+
+                          {st?.vrsta === "oznaka" && (
+                            <span className={`pending-request-badge ${st.klasa === "muted" ? "badge-muted" : ""}`}>
+                              {st.tekst}
+                            </span>
+                          )}
+
+                          {st?.vrsta === "link" && (
+                            <a className="pending-request-badge badge-link" href={st.href} title="Otvori razgovor u Inboxu">
+                              {st.tekst} →
+                            </a>
+                          )}
+
+                          {st?.vrsta === "dugme" && (
                             <button
                               type="button"
                               className="btn-accept-match"
                               onClick={() => prihvatiOsobu(item)}
-                              title={item.tip === "tim" ? "Pridruži se timu" : "Pošalji zahtev u Inbox za odobrenje"}
+                              disabled={radiNa === item.id}
+                              title={st.naslov}
                             >
-                              {item.tip === "tim" ? "✓ Pridruži se" : "✓ Prihvati"}
+                              {radiNa === item.id ? "Šaljem..." : st.tekst}
                             </button>
+                          )}
+
+                          {mozeDaSkloni && (
                             <button
                               type="button"
                               className="btn-reject-match"
                               onClick={() => odbijOsobu(item.id)}
-                              title="Odbij i skloni iz liste"
-                              aria-label="Odbij"
+                              title="Skloni iz liste (ne šalje ništa)"
+                              aria-label="Skloni iz liste"
                             >
                               ✕
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

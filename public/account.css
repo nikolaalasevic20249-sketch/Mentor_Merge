@@ -36,6 +36,23 @@
 .gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gallery-del-btn { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 8px; border: none; background: rgba(11, 14, 89, 0.85); color: #f87171; font-size: 18px; font-weight: 800; cursor: pointer; }
 
+/* Povezane aplikacije */
+.app-poruka { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }
+.app-poruka.greska { background: rgba(248, 113, 113, 0.12); color: #f87171; }
+.app-lista { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+.app-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius-btn); border: 1px solid var(--border-card); background: rgba(11, 14, 89, 0.35); }
+.app-logo { width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 18px; }
+.app-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-info span { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-btn { min-width: 0; margin: 0; padding: 8px 16px; box-shadow: none; }
+.app-status { color: var(--text-secondary); }
+.app-podnaslov { margin: 0 0 6px; }
+.poziv-polje { margin-bottom: 14px; }
+.poziv-polje .field-label { display: block; }
+.poziv-unos { display: flex; gap: 8px; align-items: center; }
+.poziv-unos .bubble-input { flex: 1; min-width: 0; margin-bottom: 0; }
+.poziv-unos .tag-pill { flex-shrink: 0; text-decoration: none; white-space: nowrap; }
+
 .account-actions-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
 .account-actions-row .btn { margin-bottom: 0; }
 

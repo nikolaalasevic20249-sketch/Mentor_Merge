@@ -98,16 +98,23 @@ async function init() {
 }
 
 // inbox.html?sa=<id korisnika> (npr. iz pretrage): otvori ili započni razgovor sa tom osobom
+// inbox.html?razgovor=<id razgovora>: otvori postojeći razgovor (npr. grupni razgovor tima)
 async function otvoriIzLinka() {
   const params = new URLSearchParams(location.search);
   const osobaId = params.get("sa");
-  if (!osobaId) return;
+  const razgovorId = Number(params.get("razgovor"));
+  if (!osobaId && !razgovorId) return;
 
-  // Ukloni parametar da se razgovor ne pravi ponovo pri osvežavanju stranice
+  // Ukloni parametre da se razgovor ne pravi ponovo pri osvežavanju stranice
   params.delete("sa");
+  params.delete("razgovor");
   const ostatak = params.toString();
   history.replaceState(null, "", location.pathname + (ostatak ? "?" + ostatak : ""));
 
+  if (razgovorId) {
+    if (razgovori.some(r => r.id === razgovorId)) return otvoriRazgovor(razgovorId);
+    if (!osobaId) return; // nisam član tog razgovora
+  }
   if (osobaId === ja.id) return;
 
   const postojeci = postojeciRazgovorSa(osobaId);
@@ -430,7 +437,8 @@ function dugme(tekst, sekundarno = false) {
   return b;
 }
 
-// Mentoru je stigao match: Prihvati otvara razgovor, Odbij ga odbija
+// Primaocu je stigao match (mentoru od studenta/tima, ili studentu/adminu tima od mentora):
+// Prihvati otvara razgovor, Odbij ga odbija (supabase/match_obostrano.sql)
 function dugmadZaMatch(o) {
   const z = o.zahtev;
   const kutija = napravi("div", "obav-dugmad");
@@ -498,6 +506,8 @@ async function otvoriRazgovor(id) {
   zaboraviNetomProcitana();
   aktivniId = id;
   prikaziPanel("chat");
+  zatvoriMeniZaPoziv();
+  $("poziv-wrap").hidden = false;
 
   $("chat-naslov").textContent = naslov(r);
   $("chat-podnaslov").textContent = podnaslov(r);
@@ -529,6 +539,8 @@ async function otvoriOpsti() {
   zaboraviNetomProcitana();
   aktivniId = OPSTI;
   prikaziPanel("chat");
+  zatvoriMeniZaPoziv();
+  $("poziv-wrap").hidden = true; // link za poziv se ne šalje svima
 
   $("chat-naslov").textContent = "Opšti razgovor";
   $("chat-podnaslov").textContent = "Svi studenti i mentori";
@@ -581,10 +593,31 @@ function prikaziPoruku(p, autorIme) {
     const autor = r.clanovi.find(c => c.id === p.korisnik_id)?.ime || "Nepoznat";
     div.append(napravi("div", "msg-autor", autor));
   }
-  div.append(napravi("div", "", p.sadrzaj), napravi("div", "msg-vreme", vreme(p.datum_kreiranja)));
+  div.append(tekstSaLinkovima(p.sadrzaj), napravi("div", "msg-vreme", vreme(p.datum_kreiranja)));
 
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
+}
+
+// Tekst poruke u kome se na http(s) linkove može kliknuti (npr. link za Meet ili Teams).
+// Gradi se preko DOM-a, bez innerHTML, pa tekst poruke ne može da ubaci HTML.
+function tekstSaLinkovima(tekst) {
+  const div = napravi("div", "");
+  String(tekst ?? "").split(/(https?:\/\/[^\s<>"]+)/g).forEach((deo, i) => {
+    if (i % 2 === 0) {
+      if (deo) div.append(deo);
+      return;
+    }
+    // Interpunkcija na kraju rečenice nije deo linka
+    const [, url, kraj] = deo.match(/^(.*?)([.,!?;:)\]]*)$/);
+    const a = napravi("a", "", url);
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    div.append(a);
+    if (kraj) div.append(kraj);
+  });
+  return div;
 }
 
 function zaboraviNetomProcitana() {
@@ -602,14 +635,10 @@ document.querySelectorAll(".inbox-chat .back-btn").forEach(b => {
 });
 
 // ---------- Slanje poruke ----------
-$("poruka-forma").onsubmit = async e => {
-  e.preventDefault();
-  const input = $("poruka-input");
-  const tekst = input.value.trim();
-  if (!tekst) return;
-  if (aktivniId !== OPSTI && typeof aktivniId !== "number") return;
+// Šalje tekst u otvoren razgovor (ili opšti razgovor). Vraća true ako je poslato.
+async function posaljiTekst(tekst) {
+  if (aktivniId !== OPSTI && typeof aktivniId !== "number") return false;
 
-  input.value = "";
   const { error } = aktivniId === OPSTI
     ? await db.from("opsta_poruka").insert([{ korisnik_id: ja.id, sadrzaj: tekst }])
     : await db.from("poruka").insert([{
@@ -619,9 +648,73 @@ $("poruka-forma").onsubmit = async e => {
       }]);
   if (error) {
     alert("Greška pri slanju: " + error.message);
-    input.value = tekst;
+    return false;
   }
+  return true;
+}
+
+$("poruka-forma").onsubmit = async e => {
+  e.preventDefault();
+  const input = $("poruka-input");
+  const tekst = input.value.trim();
+  if (!tekst) return;
+
+  input.value = "";
+  if (!(await posaljiTekst(tekst))) input.value = tekst;
 };
+
+// ---------- Video poziv: Meet / Teams / Zoom ----------
+// Linkovi za sastanke se čuvaju u Nalogu -> Povezane aplikacije (user_metadata.pozivi, vidi opcije.js).
+function zatvoriMeniZaPoziv() {
+  $("poziv-meni").hidden = true;
+  $("poziv-btn").setAttribute("aria-expanded", "false");
+}
+
+$("poziv-btn").onclick = async () => {
+  const meni = $("poziv-meni");
+  if (!meni.hidden) return zatvoriMeniZaPoziv();
+
+  const zaRazgovor = aktivniId; // meni važi za razgovor koji je bio otvoren kad je kliknuto
+  const { data: { user } } = await db.auth.getUser();
+  if (aktivniId !== zaRazgovor) return;
+  const linkovi = ispravniLinkoviZaPoziv(user);
+
+  const stavke = [napravi("div", "poziv-naslov", "Pošalji link za video poziv")];
+  APLIKACIJE_ZA_POZIV.forEach(a => {
+    if (linkovi[a.id]) {
+      const b = napravi("button", "poziv-stavka", `📹 ${a.naziv}`);
+      b.type = "button";
+      b.title = linkovi[a.id];
+      b.onclick = async () => {
+        zatvoriMeniZaPoziv();
+        await posaljiTekst(`📹 Video poziv (${a.naziv}): ${linkovi[a.id]}`);
+      };
+      stavke.push(b);
+    } else {
+      // Nema sačuvanog linka: otvori aplikaciju da napravi sastanak, pa nalepi link u poruku
+      const l = napravi("a", "poziv-stavka sporedno", `Napravi novi ${a.naziv} sastanak ↗`);
+      l.href = a.novi;
+      l.target = "_blank";
+      l.rel = "noopener noreferrer";
+      l.onclick = zatvoriMeniZaPoziv;
+      stavke.push(l);
+    }
+  });
+
+  const podesi = napravi("a", "poziv-podesi",
+    Object.keys(linkovi).length ? "Izmeni svoje linkove u Nalogu →" : "Sačuvaj svoje linkove u Nalogu →");
+  podesi.href = "account.html#aplikacije";
+  stavke.push(podesi);
+
+  meni.replaceChildren(...stavke);
+  meni.hidden = false;
+  $("poziv-btn").setAttribute("aria-expanded", "true");
+};
+
+// Klik van menija ga zatvara
+document.addEventListener("click", e => {
+  if (!$("poziv-wrap").contains(e.target)) zatvoriMeniZaPoziv();
+});
 
 // ---------- Realtime: poruke, razgovori, obaveštenja ----------
 function pretplatiSe() {

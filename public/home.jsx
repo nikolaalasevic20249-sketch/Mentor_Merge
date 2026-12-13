@@ -1,5 +1,14 @@
 const { useState, useEffect } = React;
 
+// Naslov obaveštenja po tipu (tabela "obavestenje" nema kolonu za naslov)
+const NASLOV_OBAVESTENJA = {
+  match_zahtev: "Novi match",
+  match: "Match prihvaćen",
+  grupa: "Tim i mentor",
+  tim: "Tim",
+  sistem: "Obaveštenje"
+};
+
 function inicijali(ime) {
   return (ime || "?")
     .split(/\s+/)
@@ -74,7 +83,7 @@ function HomeApp() {
           .from("obavestenje")
           .select("*")
           .eq("korisnik_id", ja.id)
-          .order("created_at", { ascending: false })
+          .order("datum_kreiranja", { ascending: false })
           .limit(4);
 
         setObavestenja(notifData || []);
@@ -384,9 +393,9 @@ function HomeApp() {
                 </div>
               ) : (
                 obavestenja.slice(0, 2).map((n) => (
-                  <div key={n.id} className="mini-notif-item">
+                  <div key={n.obavestenje_id} className="mini-notif-item">
                     <div>
-                      <strong>{n.naslov}</strong>
+                      <strong>{NASLOV_OBAVESTENJA[n.tip] || "Obaveštenje"}</strong>
                       <span>{n.tekst}</span>
                     </div>
                   </div>

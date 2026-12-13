@@ -801,6 +801,39 @@
   white-space: nowrap;
 }
 
+/* Match stanja: link ka razgovoru, neaktivna oznaka, dugme dok baza odgovara */
+.pending-request-badge.badge-link {
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s, transform 0.18s var(--spring);
+}
+
+.pending-request-badge.badge-link:hover {
+  background: rgba(0, 229, 153, 0.22);
+  transform: scale(1.03);
+}
+
+.pending-request-badge.badge-muted {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #CBD5E1;
+}
+
+.btn-accept-match:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+
+.match-kao-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #CBD5E1;
+}
+
 /* SLIDE PLACEHOLDER KARTICA */
 .slide-placeholder-card {
   min-height: 54vh;
