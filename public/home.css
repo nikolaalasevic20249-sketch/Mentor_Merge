@@ -520,3 +520,246 @@ a.match-ikonica:hover .profile-avatar-ring { transform: scale(1.08); }
   .w-siroki, .w-pun { grid-column: auto; }
   .w-pun .mini-inbox-preview { grid-template-columns: 1fr; }
 }
+/* ===== PLUTAJUĆA DONJA NAVIGACIJA (kao na slici) ===== */
+.bottom-nav {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(92vw, 440px);
+  height: 70px;
+  padding: 8px;
+  border-radius: 26px;
+  background: rgba(20, 24, 38, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  gap: 6px;
+  z-index: 900;
+  box-sizing: border-box;
+}
+
+.bottom-nav a {
+  height: 100%;
+  border-radius: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9CA3AF;
+  text-decoration: none;
+  border: 1.5px solid transparent;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-nav a svg {
+  width: 23px;
+  height: 23px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bottom-nav a:active {
+  transform: scale(0.94);
+}
+
+.bottom-nav a[aria-current="page"],
+.bottom-nav a.active {
+  background: rgba(0, 229, 153, 0.13);
+  border-color: rgba(0, 229, 153, 0.55);
+  color: #00E599;
+}
+
+/* Sprečava horizontalni scroll na celoj stranici */
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+main#root {
+  box-sizing: border-box;
+  padding-bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ===== MOBILNI PRIKAZ (telefoni <= 640px) ===== */
+@media (max-width: 640px) {
+  main#root {
+    width: 100%;
+    padding: 16px 14px calc(114px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .home-top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .home-top-bar h1 {
+    font-size: 28px;
+    line-height: 1.15;
+  }
+
+  .home-top-sub {
+    font-size: 13.5px;
+  }
+
+  .home-top-bar .profile-shortcut-row {
+    max-width: none;
+    width: 100%;
+    padding: 12px 14px;
+    box-sizing: border-box;
+  }
+
+  /* 5 malih statistika: 2 po redu, kompaktnije da ne probijaju ekran */
+  .quick-nav-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  /* Poslednja (5.) kartica zauzima punu širinu da ne ostane rupa */
+  .quick-nav-strip > .quick-tile-link:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .quick-tile-link {
+    padding: 12px 12px;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .quick-tile-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+
+  .quick-tile-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .quick-tile-text strong {
+    font-size: 13.5px;
+  }
+
+  .tile-broj {
+    font-size: 17px;
+  }
+
+  .quick-tile-text span {
+    font-size: 11.5px;
+  }
+
+  /* Glavni widgeti u jednoj koloni */
+  .dashboard-bento-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .w-siroki,
+  .w-visoki,
+  .w-pun {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .dash-panel {
+    padding: 18px 16px;
+    min-height: 0;
+  }
+
+  .dash-panel-head {
+    margin-bottom: 14px;
+  }
+
+  .dash-panel-head h2 {
+    font-size: 17.5px;
+  }
+
+  /* 3 kruga za privremene lekcije staju u jedan red na svakom telefonu */
+  .temp-lessons-circles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px 0 14px;
+  }
+
+  .lesson-bubble-slot {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-width: 104px;
+    margin: 0 auto;
+    padding: 8px;
+  }
+
+  .lesson-bubble-title {
+    font-size: 11.5px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .lesson-bubble-plus {
+    font-size: 24px;
+  }
+
+  /* Obaveštenja i dugmad Prihvati / Odbij na uskom ekranu */
+  .mini-notif-item {
+    padding: 12px;
+  }
+
+  .mini-notif-item.ceka {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .mini-notif-telo span {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .mini-dugmad {
+    width: 100%;
+  }
+
+  .mini-dugmad .availability-toggle-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Razgovori u 1 kolonu */
+  .w-pun .mini-inbox-preview {
+    grid-template-columns: 1fr;
+  }
+
+  /* Matchevi mreža */
+  .match-mreza {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 6px;
+  }
+
+  .match-ikonica .profile-avatar-ring {
+    width: 48px;
+    height: 48px;
+  }
+
+  /* Modal da ne lepi uz ivice na telefonu */
+  .modal-backdrop {
+    padding: 14px;
+    align-items: flex-end;
+  }
+}
