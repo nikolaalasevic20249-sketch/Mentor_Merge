@@ -1224,3 +1224,150 @@ html, body {
     padding: 22px 18px;
   }
 }
+/* ===== 1. KLIZEĆI SIVI INDIKATOR NA DONJOJ NAVIGACIJI ===== */
+.bottom-nav {
+  position: fixed;
+}
+
+.bottom-nav a {
+  position: relative;
+  z-index: 2;
+  transition: color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bottom-nav a:hover {
+  transform: translateY(-2px);
+}
+
+.bottom-nav a:active {
+  transform: scale(0.92);
+}
+
+/* Klizeći sivi oblak iza aktivne ikonice */
+.nav-sliding-pill {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: calc(100% - 12px);
+  background: rgba(243, 244, 246, 0.16);
+  border: 1px solid rgba(243, 244, 246, 0.24);
+  border-radius: 16px;
+  pointer-events: none;
+  z-index: 1;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ===== 2. MINI PROZORI (MODALI) DA ISKOČE SA OPRUGOM ===== */
+.modal-backdrop {
+  animation: sbBackdropIn 0.2s ease-out forwards;
+}
+
+.modal-backdrop > .bubble-card,
+.all-filters-modal {
+  animation: sbModalSpring 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes sbBackdropIn {
+  from { opacity: 0; backdrop-filter: blur(0px); }
+  to   { opacity: 1; backdrop-filter: blur(6px); }
+}
+
+@keyframes sbModalSpring {
+  0%   { opacity: 0; transform: scale(0.86) translateY(18px); }
+  70%  { opacity: 1; transform: scale(1.015) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ===== 3. VAŽNA DUGMAD: SKOK + SVETLO NA HOVER + KLIK ===== */
+.btn,
+.btn-accept-match,
+.btn-filter-apply,
+.btn-profile-connect,
+.swipe-action-pill.connect,
+.btn-restore-one {
+  position: relative;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.22s ease,
+              background-color 0.18s ease,
+              filter 0.18s ease;
+}
+
+.btn:hover:not(:disabled),
+.btn-accept-match:hover:not(:disabled),
+.btn-filter-apply:hover:not(:disabled),
+.btn-profile-connect:hover:not(:disabled),
+.swipe-action-pill.connect:hover:not(:disabled),
+.btn-restore-one:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 10px 26px rgba(0, 229, 153, 0.42), 0 0 0 2px rgba(0, 229, 153, 0.25);
+  filter: brightness(1.06);
+}
+
+.btn:active:not(:disabled),
+.btn-accept-match:active:not(:disabled),
+.btn-filter-apply:active:not(:disabled),
+.btn-profile-connect:active:not(:disabled),
+.swipe-action-pill.connect:active:not(:disabled) {
+  transform: translateY(0) scale(0.95);
+}
+
+/* Sekundarna dugmad (Resetuj, Nazad, Osveži, X) */
+.btn-filter-reset,
+.back-to-search-btn,
+.refresh-list-btn,
+.more-dots-btn,
+.btn-reject-match,
+.btn-profile-remove {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+              border-color 0.18s ease,
+              background-color 0.18s ease,
+              box-shadow 0.18s ease;
+}
+
+.btn-filter-reset:hover,
+.back-to-search-btn:hover,
+.refresh-list-btn:hover,
+.more-dots-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 229, 153, 0.16);
+}
+
+.btn-reject-match:hover,
+.btn-profile-remove:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 6px 18px rgba(248, 113, 113, 0.28);
+}
+
+/* ===== 4. KARTICE I REDOVI TABELE DA REAGUJU ŽIVO ===== */
+.bubble-card {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.22s ease,
+              box-shadow 0.26s ease;
+}
+
+.stat-mini-card:hover,
+.team-member-row:hover,
+.dismissed-person-row:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 229, 153, 0.4);
+}
+
+.explorer-table tbody tr {
+  transition: background-color 0.16s ease, transform 0.18s ease;
+}
+
+.explorer-table tbody tr:hover {
+  background: rgba(0, 229, 153, 0.08);
+}
+
+/* Popover padajući meniji (Škola, Cena) da iskoče */
+.school-popover {
+  transform-origin: top left;
+  animation: sbPopoverDrop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes sbPopoverDrop {
+  from { opacity: 0; transform: scale(0.92) translateY(-6px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
