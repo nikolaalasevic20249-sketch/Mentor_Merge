@@ -69,7 +69,6 @@ const DEMO_PROFILI = {
     predmeti: ["Baze podataka"],
     vidljivost: "Public",
     skola: "FON Beograd",
-    maxClanova: 4,
     opisStavke: ["Tim za zajedničku pripremu kolokvijuma i projekata iz Baza podataka."],
     clanovi: [],
     slobodan: true
@@ -81,7 +80,6 @@ const DEMO_PROFILI = {
     predmeti: ["Algoritmi", "Programiranje 1"],
     vidljivost: "Private",
     skola: "RAF Beograd",
-    maxClanova: 4,
     opisStavke: ["Privatni tim za vežbanje algoritama i struktura podataka."],
     clanovi: [],
     slobodan: true
@@ -271,7 +269,6 @@ function PublicProfileApp() {
           predmeti: t.predmet ? [t.predmet] : [],
           vidljivost: t.vidljivost || "Public",
           skola: (t.skola || "").trim(),
-          maxClanova: t.max_clanova || 4,
           imaMentora: !!t.mentor_id,
           razgovorId: t.razgovor_id || null,
           opisStavke: parsirajOpis(t.opis),
@@ -596,9 +593,9 @@ function PublicProfileApp() {
 
             {profil.tip === "tim" && (
               <div className="bubble-card stat-mini-card">
-                <span className="stat-mini-label">Popunjenost tima</span>
+                <span className="stat-mini-label">Članova u timu</span>
                 <span className="stat-mini-value accent">
-                  {(profil.clanovi || []).length} / {profil.maxClanova || 4} člana
+                  {(profil.clanovi || []).length}
                 </span>
               </div>
             )}
