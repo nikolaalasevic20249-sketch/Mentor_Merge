@@ -28,6 +28,10 @@ function normalizujTekst(str) {
     .replace(/đ/g, "dj");
 }
 
+function jeMobilniEkran() {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches;
+}
+
 const DEMO_STAVKE = [
   {
     id: "demo-m1",
@@ -77,7 +81,7 @@ const DEMO_STAVKE = [
     ime: "Algoritmi Ekipa",
     predmeti: ["Algoritmi", "Programiranje 1"],
     vidljivost: "Private",
-    kod: "#TIM-84",
+    kod: "TIM84",
     skola: "RAF Beograd",
     detalji: "3 / 4 člana",
     slobodan: true
@@ -171,9 +175,28 @@ const POCETNI_FILTERI = {
 function SearchApp() {
   const [user, setUser] = useState(null);
   const [mojiPredmeti, setMojiPredmeti] = useState([]);
-  const [viewMode, setViewMode] = useState("list");
+  const [viewMode, setViewMode] = useState(() => (jeMobilniEkran() ? "slide" : "list"));
+  const korisnikMenjaoViewRef = useRef(false);
   const [pretraga, setPretraga] = useState("");
   const [privatniKod, setPrivatniKod] = useState("");
+  const [aktivniKodTimId, setAktivniKodTimId] = useState(null);
+  const [karticaKodUnos, setKarticaKodUnos] = useState("");
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    function naPromenuEkrana(e) {
+      if (!korisnikMenjaoViewRef.current) {
+        setViewMode(e.matches ? "slide" : "list");
+      }
+    }
+    mq.addEventListener?.("change", naPromenuEkrana);
+    return () => mq.removeEventListener?.("change", naPromenuEkrana);
+  }, []);
+
+  function izaberiViewMode(noviMode) {
+    korisnikMenjaoViewRef.current = true;
+    setViewMode(noviMode);
+  }
 
   const [draftFilteri, setDraftFilteri] = useState(POCETNI_FILTERI);
   const [aktivniFilteri, setAktivniFilteri] = useState(POCETNI_FILTERI);
@@ -253,14 +276,14 @@ function SearchApp() {
     setKaoTim((prev) => (mojiTimovi.some((t) => String(t.tim_id) === String(prev)) ? prev : ""));
   }
 
-  async function osveziStanje() {
+  const osveziStanje = useCallback(async () => {
     if (!user) return;
     try {
       primeniMatchStanje(await ucitajMatchStanje(user));
     } catch (err) {
       console.error("Greška pri osvežavanju stanja:", err);
     }
-  }
+  }, [user]);
 
   const osveziListu = useCallback(async (tiho = false) => {
     if (!tiho) setUcitavaSe(true);
@@ -417,6 +440,8 @@ function SearchApp() {
     setSkolaUpit("");
     setPretraga("");
     setPrivatniKod("");
+    setAktivniKodTimId(null);
+    setKarticaKodUnos("");
     if (sortPolje === "najbliza_cena") {
       setSortPolje("ime");
       setSortSmer("asc");
@@ -521,132 +546,159 @@ function SearchApp() {
     return `profile.html?id=${encodeURIComponent(item.id)}`;
   }
 
-  function razgovorLink(item, razgovorId) {
-    if (razgovorId) return `inbox.html?razgovor=${encodeURIComponent(razgovorId)}`;
-    if (item.praviTim || (!jaSamMentor && kaoTim)) return "inbox.html";
-    return `inbox.html?sa=${encodeURIComponent(item.id)}`;
-  }
+  const razgovorLink = useCallback(
+    (item, razgovorId) => {
+      if (razgovorId) return `inbox.html?razgovor=${encodeURIComponent(razgovorId)}`;
+      if (item.praviTim || (!jaSamMentor && kaoTim)) return "inbox.html";
+      return `inbox.html?sa=${encodeURIComponent(item.id)}`;
+    },
+    [jaSamMentor, kaoTim]
+  );
 
-  function stanjeZa(item) {
-    // 1. Demo stavke — uvek "Poveži se" pa "Zahtev poslat"
-    if (!item.praviKorisnik && !item.praviTim) {
-      return prihvaceniIds[item.id]
-        ? { vrsta: "oznaka", tekst: "Zahtev poslat" }
-        : {
-            vrsta: "dugme",
-            tekst: "Poveži se",
-            naslov: "Pošalji zahtev"
+  const stanjeZa = useCallback(
+    (item) => {
+      // 1. Demo stavke
+      if (!item.praviKorisnik && !item.praviTim) {
+        if (item.tip === "tim" && !jaSamMentor && item.vidljivost === "Private") {
+          return prihvaceniIds[item.id]
+            ? { vrsta: "oznaka", tekst: "Član tima" }
+            : { vrsta: "kod_tim", tekst: "Unesi 5-cifreni kod" };
+        }
+        return prihvaceniIds[item.id]
+          ? { vrsta: "oznaka", tekst: "Zahtev poslat" }
+          : {
+              vrsta: "dugme",
+              tekst: item.tip === "tim" && !jaSamMentor ? "Zatraži ulaz" : "Poveži se",
+              naslov: "Pošalji zahtev"
+            };
+      }
+
+      // 2. STUDENT gleda TIM:
+      // - Public: šalje zahtev adminu tima ("Zatraži ulaz")
+      // - Private: ulazi isključivo putem 5-cifrenog koda
+      if (item.praviTim && !jaSamMentor) {
+        const clanstvo = mojaClanstva[item.id];
+        if (clanstvo === "clan") {
+          return item.razgovorId
+            ? { vrsta: "link", tekst: "Otvori razgovor", href: razgovorLink(item, item.razgovorId) }
+            : { vrsta: "oznaka", tekst: "Član tima" };
+        }
+        if (clanstvo === "ceka") {
+          return { vrsta: "oznaka", tekst: "Zahtev poslat" };
+        }
+        if (clanstvo === "odbijen") {
+          return { vrsta: "oznaka", tekst: "Zahtev odbijen", klasa: "muted" };
+        }
+        if (item.vidljivost === "Private") {
+          return {
+            vrsta: "kod_tim",
+            tekst: "Unesi 5-cifreni kod",
+            naslov: "Privatni tim: potreban je 5-cifreni kod"
           };
-    }
+        }
+        return {
+          vrsta: "dugme",
+          tekst: "Zatraži ulaz",
+          naslov: "Javni tim: pošalji zahtev adminu tima"
+        };
+      }
 
-    // 2. STUDENT gleda TIM — javnom se odmah pridružuje; u privatni se ulazi kodom (uz odobrenje admina)
-    if (item.praviTim && !jaSamMentor) {
-      const clanstvo = mojaClanstva[item.id];
-      if (clanstvo === "clan") {
-        return item.razgovorId
-          ? { vrsta: "link", tekst: "Otvori razgovor", href: razgovorLink(item, item.razgovorId) }
-          : { vrsta: "oznaka", tekst: "Član tima" };
+      // Isti tip uloge (mentor-mentor ili student-student)
+      if ((item.tip === "mentor") === jaSamMentor) return null;
+
+      // 3. MENTOR je već prihvaćen od strane ovog TIMA
+      if (jaSamMentor && item.praviTim && item.mentorId === user?.id) {
+        return { vrsta: "link", tekst: "Otvori razgovor", href: razgovorLink(item, item.razgovorId) };
       }
-      if (clanstvo === "ceka") {
-        return { vrsta: "oznaka", tekst: "Zahtev poslat" };
+
+      // 4. MENTOR <-> STUDENT ili MENTOR <-> TIM
+      const kljuc = jaSamMentor ? String(item.id) : `${item.id}|${kaoTim || "ja"}`;
+      const s = matchStanje[kljuc];
+
+      if (s?.status === "prihvacen") {
+        return { vrsta: "link", tekst: "Otvori razgovor", href: razgovorLink(item, item.razgovorId) };
       }
-      if (clanstvo === "odbijen") {
-        return { vrsta: "oznaka", tekst: "Zahtev odbijen", klasa: "muted" };
+      if (s?.status === "odbijen") return { vrsta: "oznaka", tekst: "Zahtev odbijen", klasa: "muted" };
+      if (s?.status === "ceka" && s.jaPoslao) return { vrsta: "oznaka", tekst: "Zahtev poslat" };
+      if (s?.status === "ceka") {
+        return { vrsta: "dugme", tekst: "Prihvati zahtev", naslov: "Prihvati zahtev i otvori razgovor" };
       }
-      if (item.vidljivost === "Private") {
-        return { vrsta: "oznaka", tekst: "Ulaz samo kodom", klasa: "muted" };
+      if (item.praviTim && item.imaMentora) {
+        return { vrsta: "oznaka", tekst: "Tim već ima mentora", klasa: "muted" };
       }
+
       return {
         vrsta: "dugme",
-        tekst: "Pridruži se",
-        naslov: "Javni tim: odmah postaješ član"
+        tekst: "Poveži se",
+        naslov: "Pošalji zahtev za saradnju"
       };
-    }
+    },
+    [jaSamMentor, prihvaceniIds, mojaClanstva, razgovorLink, user, kaoTim, matchStanje]
+  );
 
-    // Isti tip uloge (mentor-mentor ili student-student) nema direktnu akciju povezivanja
-    if ((item.tip === "mentor") === jaSamMentor) return null;
+  const prihvatiOsobu = useCallback(
+    async (item, izSwipa = false) => {
+      setGreenFlashId(item.id);
+      setTimeout(() => setGreenFlashId((prev) => (prev === item.id ? null : prev)), 500);
 
-    // 3. MENTOR je već prihvaćen od strane ovog TIMA
-    if (jaSamMentor && item.praviTim && item.mentorId === user?.id) {
-      return { vrsta: "link", tekst: "Otvori razgovor", href: razgovorLink(item, item.razgovorId) };
-    }
+      if (!item.praviKorisnik && !item.praviTim) {
+        setPrihvaceniIds((prev) => ({ ...prev, [item.id]: true }));
+        return;
+      }
+      if (!user || radiNa) return;
 
-    // 4. MENTOR <-> STUDENT ili MENTOR <-> TIM (identičan tok povezivanja, uključujući Private timove)
-    const kljuc = jaSamMentor ? String(item.id) : `${item.id}|${kaoTim || "ja"}`;
-    const s = matchStanje[kljuc];
+      setRadiNa(item.id);
+      try {
+        // Student šalje zahtev adminu za javni tim
+        if (item.praviTim && !jaSamMentor) {
+          if (item.vidljivost === "Private") {
+            setAktivniKodTimId(item.id);
+            return;
+          }
+          const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: String(item.id) });
+          if (error) {
+            alert(error.message);
+            return;
+          }
+          return;
+        }
 
-    if (s?.status === "prihvacen") {
-      return { vrsta: "link", tekst: "Otvori razgovor", href: razgovorLink(item, item.razgovorId) };
-    }
-    if (s?.status === "odbijen") return { vrsta: "oznaka", tekst: "Zahtev odbijen", klasa: "muted" };
-    if (s?.status === "ceka" && s.jaPoslao) return { vrsta: "oznaka", tekst: "Zahtev poslat" };
-    if (s?.status === "ceka") {
-      return { vrsta: "dugme", tekst: "Prihvati zahtev", naslov: "Prihvati zahtev i otvori razgovor" };
-    }
-    if (item.praviTim && item.imaMentora) {
-      return { vrsta: "oznaka", tekst: "Tim već ima mentora", klasa: "muted" };
-    }
+        // Mentor šalje zahtev timu ili studentu / Student šalje zahtev mentoru
+        const parametri = item.praviTim
+          ? { p_tim: String(item.id) }
+          : jaSamMentor
+          ? { p_osoba: item.id }
+          : { p_osoba: item.id, p_tim: kaoTim ? String(kaoTim) : null };
 
-    return {
-      vrsta: "dugme",
-      tekst: "Poveži se",
-      naslov: "Pošalji zahtev za saradnju"
-    };
-  }
-
-  async function prihvatiOsobu(item, izSwipa = false) {
-    setGreenFlashId(item.id);
-    setTimeout(() => setGreenFlashId((prev) => (prev === item.id ? null : prev)), 500);
-
-    if (!item.praviKorisnik && !item.praviTim) {
-      setPrihvaceniIds((prev) => ({ ...prev, [item.id]: true }));
-      return;
-    }
-    if (!user || radiNa) return;
-
-    setRadiNa(item.id);
-    try {
-      // Student ulazi u javni tim (odmah je član)
-      if (item.praviTim && !jaSamMentor) {
-        const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: item.id });
+        const { data, error } = await db.rpc("posalji_match", parametri);
         if (error) {
           alert(error.message);
           return;
         }
-        return;
+
+        if (data?.status === "prihvacen" && !izSwipa) {
+          location.href = razgovorLink(item, data.razgovor_id);
+          return;
+        }
+      } finally {
+        setRadiNa(null);
+        osveziStanje();
       }
+    },
+    [user, radiNa, jaSamMentor, kaoTim, razgovorLink, osveziStanje]
+  );
 
-      // Mentor šalje zahtev timu (Public ili Private) ili studentu / Student šalje zahtev mentoru
-      const parametri = item.praviTim
-        ? { p_tim: item.id }
-        : jaSamMentor
-        ? { p_osoba: item.id }
-        : { p_osoba: item.id, p_tim: kaoTim ? Number(kaoTim) : null };
-
-      const { data, error } = await db.rpc("posalji_match", parametri);
-      if (error) {
-        alert(error.message);
-        return;
-      }
-
-      if (data?.status === "prihvacen" && !izSwipa) {
-        location.href = razgovorLink(item, data.razgovor_id);
-        return;
-      }
-    } finally {
-      setRadiNa(null);
-      osveziStanje();
-    }
-  }
-
-  function odbijOsobu(id) {
-    const strId = String(id);
-    setOdbijeniIds((prev) => (prev.includes(strId) ? prev : [...prev, strId]));
-    if (!user) return;
-    db.from("skrivena_stavka")
-      .upsert({ korisnik_id: user.id, stavka_id: strId }, { onConflict: "korisnik_id,stavka_id", ignoreDuplicates: true })
-      .then(({ error }) => error && console.error("Uklonjeni nisu sačuvani:", error.message));
-  }
+  const odbijOsobu = useCallback(
+    (id) => {
+      const strId = String(id);
+      setOdbijeniIds((prev) => (prev.includes(strId) ? prev : [...prev, strId]));
+      if (!user) return;
+      db.from("skrivena_stavka")
+        .upsert({ korisnik_id: user.id, stavka_id: strId }, { onConflict: "korisnik_id,stavka_id", ignoreDuplicates: true })
+        .then(({ error }) => error && console.error("Uklonjeni nisu sačuvani:", error.message));
+    },
+    [user]
+  );
 
   function vratiPojedinacnog(id) {
     const strId = String(id);
@@ -664,17 +716,39 @@ function SearchApp() {
     if (user) db.from("skrivena_stavka").delete().eq("korisnik_id", user.id).then(() => {});
   }
 
-  async function pridruziSeKodom(e) {
-    e.preventDefault();
+  async function pridruziSeKodom(e, ciljniTim = null, rucniKod = null) {
+    if (e) e.preventDefault();
     if (jaSamMentor) return;
-    const kod = privatniKod.trim().toUpperCase();
-    if (!kod) return;
-    const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_kod: kod });
+
+    const siroviKod = (rucniKod !== null ? rucniKod : privatniKod).trim().toUpperCase().replace(/^#/, "");
+    if (siroviKod.length !== 5) {
+      alert("Kod privatnog tima mora imati tačno 5 znakova.");
+      return;
+    }
+
+    if (ciljniTim && !ciljniTim.praviTim) {
+      if ((ciljniTim.kod || "").toUpperCase() === siroviKod) {
+        setPrihvaceniIds((prev) => ({ ...prev, [ciljniTim.id]: true }));
+        setAktivniKodTimId(null);
+        setKarticaKodUnos("");
+      } else {
+        alert("Pogrešan 5-cifreni kod za ovaj tim.");
+      }
+      return;
+    }
+
+    const parametri = ciljniTim?.praviTim
+      ? { p_tim: String(ciljniTim.id), p_kod: siroviKod }
+      : { p_kod: siroviKod };
+
+    const { error } = await db.rpc("zatrazi_ulazak_u_tim", parametri);
     if (error) {
       alert(error.message);
       return;
     }
     setPrivatniKod("");
+    setKarticaKodUnos("");
+    setAktivniKodTimId(null);
     osveziStanje();
   }
 
@@ -701,6 +775,11 @@ function SearchApp() {
       const st = stanjeZa(item);
 
       if (smer === "right") {
+        if (st?.vrsta === "kod_tim") {
+          setAktivniKodTimId(item.id);
+          setDragOffset({ x: 0, y: 0 });
+          return;
+        }
         setGreenFlashId(item.id);
         if (st?.vrsta === "dugme") {
           prihvatiOsobu(item, true);
@@ -711,6 +790,8 @@ function SearchApp() {
             setFlyDirection(null);
             setGreenFlashId(null);
             setDragOffset({ x: 0, y: 0 });
+            setAktivniKodTimId(null);
+            setKarticaKodUnos("");
             setSwipedIds((prev) => [...prev, item.id]);
           }, 210);
         }, 240);
@@ -719,12 +800,14 @@ function SearchApp() {
         setTimeout(() => {
           setFlyDirection(null);
           setDragOffset({ x: 0, y: 0 });
+          setAktivniKodTimId(null);
+          setKarticaKodUnos("");
           setSwipedIds((prev) => [...prev, item.id]);
           odbijOsobu(item.id);
         }, 210);
       }
     },
-    [trenutnaKartica, flyDirection, matchStanje, mojaClanstva, prihvaceniIds, kaoTim, jaSamMentor, user]
+    [trenutnaKartica, flyDirection, stanjeZa, prihvatiOsobu, odbijOsobu]
   );
 
   useEffect(() => {
@@ -754,14 +837,14 @@ function SearchApp() {
     if (!start || start.smer !== smer || !dozvoljeno) return;
 
     const pomeraj = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-    if (pomeraj < 8) {
+    if (pomeraj < 10) {
       e.stopPropagation();
       pokreniSwipe(smer);
     }
   }
 
   function onPointerDownCard(e) {
-    if (e.target.closest("button, a, .card-edge-zone")) return;
+    if (e.target.closest("button, a, input, form, .card-edge-zone")) return;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     setIsDragging(true);
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -780,9 +863,10 @@ function SearchApp() {
     setIsDragging(false);
     dragStartRef.current = null;
 
-    if (dragOffset.x > 110) {
+    const prag = jeMobilniEkran() ? 75 : 110;
+    if (dragOffset.x > prag) {
       pokreniSwipe("right");
-    } else if (dragOffset.x < -110) {
+    } else if (dragOffset.x < -prag) {
       pokreniSwipe("left");
     } else {
       setDragOffset({ x: 0, y: 0 });
@@ -874,12 +958,13 @@ function SearchApp() {
   }, [flyDirection, dragOffset, isDragging]);
 
   const connectStampOpacity =
-    flyDirection === "right" ? 1 : Math.min(1, Math.max(0, (dragOffset.x - 30) / 85));
+    flyDirection === "right" ? 1 : Math.min(1, Math.max(0, (dragOffset.x - 25) / 70));
   const skipStampOpacity =
-    flyDirection === "left" ? 1 : Math.min(1, Math.max(0, (-dragOffset.x - 30) / 85));
+    flyDirection === "left" ? 1 : Math.min(1, Math.max(0, (-dragOffset.x - 25) / 70));
 
   const trenutnaStanje = trenutnaKartica ? stanjeZa(trenutnaKartica) : null;
-  const dozvoljenDesniSwipe = !trenutnaStanje || trenutnaStanje.vrsta === "dugme";
+  const dozvoljenDesniSwipe =
+    !trenutnaStanje || trenutnaStanje.vrsta === "dugme" || trenutnaStanje.vrsta === "kod_tim";
 
   return (
     <div>
@@ -894,7 +979,7 @@ function SearchApp() {
             <button
               type="button"
               className={`view-switch-btn ${viewMode === "list" ? "active" : ""}`}
-              onClick={() => setViewMode("list")}
+              onClick={() => izaberiViewMode("list")}
               title="Lista prikaz"
               aria-label="Lista prikaz"
             >
@@ -911,7 +996,7 @@ function SearchApp() {
             <button
               type="button"
               className={`view-switch-btn ${viewMode === "slide" ? "active" : ""}`}
-              onClick={() => setViewMode("slide")}
+              onClick={() => izaberiViewMode("slide")}
               title="Kartice prikaz"
               aria-label="Kartice prikaz"
             >
@@ -946,14 +1031,14 @@ function SearchApp() {
               />
 
               {!jaSamMentor && draftFilteri.kategorija === "tim" && (
-                <form onSubmit={pridruziSeKodom} style={{ display: "flex", gap: "8px" }}>
+                <form onSubmit={(e) => pridruziSeKodom(e)} className="code-join-form">
                   <input
                     type="text"
                     className="search-input code-join-input"
                     value={privatniKod}
-                    onChange={(e) => setPrivatniKod(e.target.value)}
-                    placeholder="Kod tima (6 znakova)"
-                    maxLength={6}
+                    onChange={(e) => setPrivatniKod(e.target.value.toUpperCase())}
+                    placeholder="Kod tima (5 znakova)"
+                    maxLength={5}
                   />
                   <button type="submit" className="btn-filter-apply">
                     Uđi kodom
@@ -1198,7 +1283,7 @@ function SearchApp() {
 
           {/* Status traka */}
           <div className={`explorer-meta-bar ${viewMode === "slide" ? "swipe-adapted" : ""}`}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <div className="meta-bar-left">
               <button
                 type="button"
                 className={`refresh-list-btn ${ucitavaSe ? "spinning" : ""}`}
@@ -1324,7 +1409,8 @@ function SearchApp() {
 
               {filtrirano.map((item) => {
                 const st = stanjeZa(item);
-                const mozeDaSkloni = !st || st.vrsta === "dugme" || st.klasa === "muted";
+                const mozeDaSkloni =
+                  !st || st.vrsta === "dugme" || st.vrsta === "kod_tim" || st.klasa === "muted";
                 const razlikaCene =
                   item.tip === "mentor" && aktivnaCiljanaCena !== null && typeof item.naplata === "number"
                     ? Math.abs(item.naplata - aktivnaCiljanaCena)
@@ -1332,7 +1418,7 @@ function SearchApp() {
 
                 return (
                   <tr key={item.id} className={greenFlashId === item.id ? "row-green-flash" : ""}>
-                    <td>
+                    <td className="col-person">
                       <div className="explorer-person-cell">
                         <a href={profilUrl(item)} className="profile-link-inline">
                           <div className={`explorer-avatar ${item.tip === "tim" ? "team-icon" : ""}`}>
@@ -1359,7 +1445,7 @@ function SearchApp() {
                       </div>
                     </td>
 
-                    <td>
+                    <td className="col-subjects">
                       <div className="subject-tags-wrap">
                         {(item.predmeti || []).map((p, idx) => (
                           <span key={idx} className="subject-mini-tag">
@@ -1369,7 +1455,7 @@ function SearchApp() {
                       </div>
                     </td>
 
-                    <td>
+                    <td className="col-price">
                       {item.tip === "mentor" ? (
                         <div>
                           <span className="price-cell">
@@ -1390,14 +1476,14 @@ function SearchApp() {
                       )}
                     </td>
 
-                    <td>
+                    <td className="col-school">
                       <div className="explorer-name-stack">
                         {item.skola && <span>{item.skola}</span>}
                         <span className="muted-cell" style={{ fontSize: "12px" }}>{item.detalji}</span>
                       </div>
                     </td>
 
-                    <td>
+                    <td className="col-actions">
                       <div className="decision-actions">
                         {st?.vrsta === "oznaka" && (
                           <span className={`pending-request-badge ${st.klasa === "muted" ? "badge-muted" : ""}`}>
@@ -1409,6 +1495,39 @@ function SearchApp() {
                           <a className="pending-request-badge badge-link" href={st.href}>
                             {st.tekst}
                           </a>
+                        )}
+
+                        {st?.vrsta === "kod_tim" && (
+                          aktivniKodTimId === item.id ? (
+                            <form
+                              className="inline-team-code-form"
+                              onSubmit={(e) => pridruziSeKodom(e, item, karticaKodUnos)}
+                            >
+                              <input
+                                type="text"
+                                className="inline-team-code-input"
+                                value={karticaKodUnos}
+                                onChange={(e) => setKarticaKodUnos(e.target.value.toUpperCase())}
+                                placeholder="5-cif. kod"
+                                maxLength={5}
+                                autoFocus
+                              />
+                              <button type="submit" className="btn-accept-match">
+                                Uđi
+                              </button>
+                            </form>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-accept-match"
+                              onClick={() => {
+                                setAktivniKodTimId(item.id);
+                                setKarticaKodUnos("");
+                              }}
+                            >
+                              Unesi 5-cif. kod
+                            </button>
+                          )
                         )}
 
                         {st?.vrsta === "dugme" && (
@@ -1552,23 +1671,46 @@ function SearchApp() {
                     ))}
                   </div>
 
-                  {trenutnaStanje && trenutnaStanje.vrsta !== "dugme" && (
+                  {trenutnaStanje?.vrsta === "kod_tim" && (
                     <div className="swipe-status-footer">
-                      {trenutnaStanje.vrsta === "link" ? (
-                        <a className="pending-request-badge badge-link" href={trenutnaStanje.href}>
-                          {trenutnaStanje.tekst}
-                        </a>
-                      ) : (
-                        <span
-                          className={`pending-request-badge ${
-                            trenutnaStanje.klasa === "muted" ? "badge-muted" : ""
-                          }`}
-                        >
-                          {trenutnaStanje.tekst}
-                        </span>
-                      )}
+                      <form
+                        className="swipe-code-form"
+                        onSubmit={(e) => pridruziSeKodom(e, trenutnaKartica, karticaKodUnos)}
+                      >
+                        <input
+                          type="text"
+                          className="inline-team-code-input"
+                          value={karticaKodUnos}
+                          onChange={(e) => setKarticaKodUnos(e.target.value.toUpperCase())}
+                          placeholder="5-cifreni kod"
+                          maxLength={5}
+                        />
+                        <button type="submit" className="btn-accept-match">
+                          Uđi kodom
+                        </button>
+                      </form>
                     </div>
                   )}
+
+                  {trenutnaStanje &&
+                    trenutnaStanje.vrsta !== "dugme" &&
+                    trenutnaStanje.vrsta !== "kod_tim" && (
+                      <div className="swipe-status-footer">
+                        {trenutnaStanje.vrsta === "link" ? (
+                          <a className="pending-request-badge badge-link" href={trenutnaStanje.href}>
+                            {trenutnaStanje.tekst}
+                          </a>
+                        ) : (
+                          <span
+                            className={`pending-request-badge ${
+                              trenutnaStanje.klasa === "muted" ? "badge-muted" : ""
+                            }`}
+                          >
+                            {trenutnaStanje.tekst}
+                          </span>
+                        )}
+                      </div>
+                    )}
                 </div>
               </div>
 
@@ -1589,6 +1731,14 @@ function SearchApp() {
                   >
                     {trenutnaStanje.tekst}
                   </a>
+                ) : trenutnaStanje?.vrsta === "kod_tim" ? (
+                  <button
+                    type="button"
+                    className="swipe-action-pill connect"
+                    onClick={(e) => pridruziSeKodom(e, trenutnaKartica, karticaKodUnos)}
+                  >
+                    Uđi 5-cif. kodom
+                  </button>
                 ) : (
                   <button
                     type="button"
