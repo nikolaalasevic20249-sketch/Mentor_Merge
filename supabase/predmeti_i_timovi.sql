@@ -1,39 +1,60 @@
 -- =====================================================================
---  PREDMETI / ŠKOLE / CENA na profilu + KOD TIMA
+--  ŠKOLA / PREDMETI / CENA / DOSTUPNOST na profilu + KOD TIMA
 -- =====================================================================
---  * korisnik.predmeti     : mentor -> predmeti koje predaje, student -> predmeti koji ga zanimaju
---  * korisnik.skole        : škole/fakulteti (student bira jednu, mentor jednu ili više)
---  * korisnik.cena_po_satu : cena časa za mentore (RSD / h)
---    Polja se popunjavaju iz signup forme (Auth metapodaci -> triger), a predmeti
---    se kasnije menjaju na Home stranici.
+--  Sve je u tabeli "profil" (nju koriste Home, Nalog, pretraga i inbox):
+--  * profil.skola          : škola/fakultet (mentor može više, odvojeno zarezom)
+--  * profil.predmeti       : mentor -> predmeti koje predaje, student -> predmeti koji ga zanimaju
+--  * profil.cena_po_satu   : cena časa za mentore (RSD / h)
+--  * profil.slobodan_odmah : da li je slobodan za nove časove / saradnju
+--    Škola, predmeti i cena se popunjavaju iz signup forme (Auth metapodaci ->
+--    triger novi_profil), a kasnije se menjaju u Nalogu.
+--  * tim.skola             : škola/fakultet tima
 --  * Svaki tim pri pravljenju dobija nasumičan kod od 5 znakova (A-Z, 0-9).
 --    Kodom se traži ulazak u bilo koji tim; u privatni tim samo kodom.
 --    Mentori ne ulaze kodom, oni u tim dolaze preko match-a.
 --  * Student može biti u najviše jednom timu (kao član ili dok čeka odobrenje).
 --
 --  Funkcije za frontend (db.rpc), pored onih iz matchovanje.sql:
---    sacuvaj_tim(p_tim, p_naziv, p_predmet, p_vidljivost, p_opis, p_slike)   admin
---    obrisi_tim(p_tim)                                                       admin
+--    napravi_tim(p_naziv, p_predmet, p_opis, p_privatan, p_skola)                     student
+--    sacuvaj_tim(p_tim, p_naziv, p_predmet, p_vidljivost, p_opis, p_slike, p_skola)   admin
+--    obrisi_tim(p_tim)                                                                admin
 --
 --  POTREBNO: prvo pokrenuti matchovanje.sql. Ovaj fajl se može pokrenuti više puta.
 -- =====================================================================
 
 
 -- ---------------------------------------------------------------------
--- 1. KORISNIK: predmeti, škole, cena
+-- 1. PROFIL: škola, predmeti, cena, dostupnost
 -- ---------------------------------------------------------------------
-alter table public.korisnik add column if not exists predmeti text[] not null default '{}';
-alter table public.korisnik add column if not exists skole    text[] not null default '{}';
-alter table public.korisnik add column if not exists cena_po_satu integer;
+alter table public.profil add column if not exists skola          text;
+alter table public.profil add column if not exists predmeti       text[] not null default '{}';
+alter table public.profil add column if not exists cena_po_satu   integer;
+alter table public.profil add column if not exists slobodan_odmah boolean not null default true;
 
-alter table public.korisnik drop constraint if exists korisnik_cena_check;
-alter table public.korisnik add constraint korisnik_cena_check
+alter table public.profil drop constraint if exists profil_cena_check;
+alter table public.profil add constraint profil_cena_check
   check (cena_po_satu is null or cena_po_satu between 0 and 100000);
 
--- Triger iz korisnik_trigger.sql sada prepisuje i predmete, škole i cenu,
--- ali SAMO pri registraciji. Kasnije izmene imena ne smeju da vrate stare
--- predmete iz signup forme.
-create or replace function public.sinhronizuj_korisnika()
+alter table public.tim add column if not exists skola text;
+
+-- Ako je ranija verzija ovog fajla stavila podatke u tabelu "korisnik", prebaci ih u "profil"
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'korisnik' and column_name = 'skole') then
+    execute $q$
+      update public.profil p set
+        predmeti     = case when p.predmeti = '{}' then coalesce(k.predmeti, '{}') else p.predmeti end,
+        skola        = coalesce(p.skola, nullif(array_to_string(k.skole, ', '), '')),
+        cena_po_satu = coalesce(p.cena_po_satu, k.cena_po_satu)
+      from public.korisnik k
+      where k.korisnik_id = p.id
+    $q$;
+  end if;
+end $$;
+
+-- Novi profil pri registraciji: ime, uloga + škola/predmeti/cena iz signup forme
+create or replace function public.novi_profil()
 returns trigger
 language plpgsql
 security definer
@@ -41,39 +62,54 @@ set search_path = public
 as $$
 declare
   m          jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
-  v_predmeti text[];
-  v_skole    text[];
+  v_predmeti text[] := '{}';
+  v_skola    text;
   v_cena     integer;
 begin
-  if tg_op = 'INSERT' then
-    if jsonb_typeof(m -> 'predmeti') = 'array' then
-      v_predmeti := array(select jsonb_array_elements_text(m -> 'predmeti'));
-    end if;
-    if jsonb_typeof(m -> 'skole') = 'array' then
-      v_skole := array(select jsonb_array_elements_text(m -> 'skole'));
-    end if;
-    if (m ->> 'cena_po_satu') ~ '^\d{1,6}$' then
-      v_cena := (m ->> 'cena_po_satu')::integer;
-    end if;
+  if jsonb_typeof(m -> 'predmeti') = 'array' then
+    v_predmeti := array(select jsonb_array_elements_text(m -> 'predmeti'));
+  end if;
+  if jsonb_typeof(m -> 'skole') = 'array' then
+    v_skola := nullif(array_to_string(array(select jsonb_array_elements_text(m -> 'skole')), ', '), '');
+  end if;
+  if (m ->> 'cena_po_satu') ~ '^\d{1,6}$' then
+    v_cena := (m ->> 'cena_po_satu')::integer;
   end if;
 
-  insert into public.korisnik (korisnik_id, email, ime_i_prezime, uloga, predmeti, skole, cena_po_satu)
+  insert into public.profil (id, ime, uloga, skola, predmeti, cena_po_satu)
+  values (
+    new.id,
+    coalesce(m ->> 'ime', ''),
+    case when m ->> 'uloga' in ('student', 'mentor') then m ->> 'uloga' end,
+    v_skola,
+    v_predmeti,
+    v_cena
+  )
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+-- "korisnik" ostaje samo za ime, email i ulogu (vraća prvobitnu verziju trigera)
+create or replace function public.sinhronizuj_korisnika()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+begin
+  insert into public.korisnik (korisnik_id, email, ime_i_prezime, uloga)
   values (
     new.id,
     new.email,
     coalesce(nullif(btrim(m ->> 'ime'), ''), split_part(new.email, '@', 1)),
-    upper(coalesce(nullif(m ->> 'uloga', ''), 'student')),
-    coalesce(v_predmeti, '{}'),
-    coalesce(v_skole, '{}'),
-    v_cena
+    upper(coalesce(nullif(m ->> 'uloga', ''), 'student'))
   )
   on conflict (korisnik_id) do update set
     email         = excluded.email,
     ime_i_prezime = excluded.ime_i_prezime,
-    uloga         = excluded.uloga,
-    predmeti      = case when v_predmeti is null then korisnik.predmeti else excluded.predmeti end,
-    skole         = case when v_skole    is null then korisnik.skole    else excluded.skole    end,
-    cena_po_satu  = coalesce(v_cena, korisnik.cena_po_satu);
+    uloga         = excluded.uloga;
   return new;
 exception when others then
   -- Greška ovde nikad ne sme da obori registraciju ili prijavu
@@ -81,7 +117,6 @@ exception when others then
   return new;
 end;
 $$;
-
 
 -- ---------------------------------------------------------------------
 -- 2. KOD TIMA: 5 nasumičnih znakova, jedinstven, ne menja se
@@ -143,8 +178,13 @@ create trigger tim_kod
 -- ---------------------------------------------------------------------
 -- 3. TIMOVI: pravljenje, ulazak kodom, čuvanje, brisanje
 -- ---------------------------------------------------------------------
+-- Stare verzije bez p_skola (da ne postoje dve funkcije istog imena)
+drop function if exists public.napravi_tim(text, text, text, boolean);
+drop function if exists public.sacuvaj_tim(uuid, text, text, text, text, jsonb);
+
 create or replace function public.napravi_tim(
-  p_naziv text, p_predmet text default null, p_opis text default null, p_privatan boolean default false
+  p_naziv text, p_predmet text default null, p_opis text default null, p_privatan boolean default false,
+  p_skola text default null
 )
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -160,9 +200,9 @@ begin
   end if;
   if coalesce(btrim(p_naziv), '') = '' then raise exception 'Tim mora imati naziv.'; end if;
 
-  insert into tim (admin_id, naziv, predmet, opis, vidljivost)
+  insert into tim (admin_id, naziv, predmet, opis, vidljivost, skola)
   values (ja, btrim(p_naziv), nullif(btrim(p_predmet), ''), nullif(btrim(p_opis), ''),
-          case when p_privatan then 'Private' else 'Public' end)
+          case when p_privatan then 'Private' else 'Public' end, nullif(btrim(p_skola), ''))
   returning tim_id into tid;           -- kod dodeljuje triger tim_kod
 
   insert into tim_clan (tim_id, korisnik_id, status) values (tid, ja, 'clan');
@@ -208,7 +248,8 @@ begin
 end $$;
 
 create or replace function public.sacuvaj_tim(
-  p_tim uuid, p_naziv text, p_predmet text, p_vidljivost text, p_opis text, p_slike jsonb default '[]'
+  p_tim uuid, p_naziv text, p_predmet text, p_vidljivost text, p_opis text, p_slike jsonb default '[]',
+  p_skola text default null
 )
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -223,7 +264,8 @@ begin
     predmet    = nullif(btrim(p_predmet), ''),
     vidljivost = p_vidljivost,
     opis       = p_opis,
-    slike      = coalesce(p_slike, '[]'::jsonb)
+    slike      = coalesce(p_slike, '[]'::jsonb),
+    skola      = nullif(btrim(p_skola), '')
   where tim_id = p_tim;
 
   -- Grupni razgovor tima prati naziv tima

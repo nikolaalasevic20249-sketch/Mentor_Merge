@@ -9,7 +9,6 @@ function inicijali(ime) {
     .join("") || "?";
 }
 
-// Preslovljava ćirilicu u latinicu + skida dijakritike (č/ć->c, š->s, ž->z, đ->dj) + lowercase
 const CIRILICA_U_LATINICU = {
   а: "a", б: "b", в: "v", г: "g", д: "d", ђ: "dj", е: "e", ж: "z",
   з: "z", и: "i", ј: "j", к: "k", л: "l", љ: "lj", м: "m", н: "n",
@@ -55,17 +54,6 @@ const DEMO_STAVKE = [
     slobodan: true
   },
   {
-    id: "demo-m3",
-    tip: "mentor",
-    ime: "Jovana Ilić",
-    avatar_url: "",
-    predmeti: ["Fizika", "Matematika 1"],
-    naplata: 1200,
-    skola: "FTN Novi Sad",
-    detalji: "Asistent na katedri",
-    slobodan: false
-  },
-  {
     id: "demo-s1",
     tip: "student",
     ime: "Milica Jovanović",
@@ -73,16 +61,6 @@ const DEMO_STAVKE = [
     predmeti: ["Baze podataka"],
     skola: "FON Beograd",
     detalji: "Informacioni sistemi (2. god)",
-    slobodan: true
-  },
-  {
-    id: "demo-s2",
-    tip: "student",
-    ime: "Luka Nikolić",
-    avatar_url: "",
-    predmeti: ["Matematika 1"],
-    skola: "Matematička gimnazija",
-    detalji: "4. razred • Priprema prijemnog",
     slobodan: true
   },
   {
@@ -109,7 +87,7 @@ const DEMO_STAVKE = [
 ];
 
 const POCETNI_FILTERI = {
-  kategorija: "sve", // "sve" | "mentor" | "student" | "tim"
+  kategorija: "sve",
   predmet: "",
   skola: "",
   ciljanaCena: "",
@@ -118,35 +96,26 @@ const POCETNI_FILTERI = {
 
 function SearchApp() {
   const [user, setUser] = useState(null);
-  const [viewMode, setViewMode] = useState("list"); // "list" | "slide"
+  const [viewMode, setViewMode] = useState("list");
   const [pretraga, setPretraga] = useState("");
   const [privatniKod, setPrivatniKod] = useState("");
 
-  // Privremeni (draft) filteri pre klika na "Primeni filtere"
   const [draftFilteri, setDraftFilteri] = useState(POCETNI_FILTERI);
-  // Aktivni primenjeni filteri
   const [aktivniFilteri, setAktivniFilteri] = useState(POCETNI_FILTERI);
 
-  // Dropdown za školu (mini search bar unutra)
   const [skolaDropdownOtvoren, setSkolaDropdownOtvoren] = useState(false);
   const [skolaUpit, setSkolaUpit] = useState("");
   const skolaWrapRef = useRef(null);
 
-  // Dropdown za ciljanu cenu
   const [cenaDropdownOtvoren, setCenaDropdownOtvoren] = useState(false);
   const cenaWrapRef = useRef(null);
 
-  // Mini prozor na tri tačke (•••)
   const [sviFilteriModalOtvoren, setSviFilteriModalOtvoren] = useState(false);
-
-  // Mini prozor za selektivno vraćanje uklonjenih naloga
   const [odbijeniModalOtvoren, setOdbijeniModalOtvoren] = useState(false);
 
-  // Sortiranje
   const [sortPolje, setSortPolje] = useState("ime");
   const [sortSmer, setSortSmer] = useState("asc");
 
-  // Lista stavki + stanja za Prihvati / Odbij
   const [stavke, setStavke] = useState(DEMO_STAVKE);
   const [ucitavaSe, setUcitavaSe] = useState(false);
   const [odbijeniIds, setOdbijeniIds] = useState([]);
@@ -165,7 +134,7 @@ function SearchApp() {
     return () => document.removeEventListener("mousedown", zatvoriNaKlikVan);
   }, []);
 
-  // Osvežavanje liste iz baze bez reload-a stranice
+  // Osvežavanje liste iz Supabase tabela "profil" i "tim"
   const osveziListu = useCallback(async () => {
     setUcitavaSe(true);
     try {
@@ -177,30 +146,64 @@ function SearchApp() {
         return;
       }
 
-      const { data } = await db
-        .from("korisnik")
-        .select("korisnik_id, ime_i_prezime, email, uloga, avatar_url, predmeti, skole, cena_po_satu")
-        .neq("korisnik_id", ja.id)
-        .limit(30);
+      // 1. Povuci sve profile iz tabele "profil" (osim trenutnog korisnika)
+      //    skola, predmeti i cena_po_satu se popunjavaju u signup formi (supabase/predmeti_i_timovi.sql)
+      const { data: profiliData } = await db
+        .from("profil")
+        .select("*")
+        .neq("id", ja.id)
+        .limit(50);
 
-      // predmeti, skole i cena_po_satu se popunjavaju u signup formi (supabase/predmeti_i_timovi.sql)
-      const praviKorisnici = (data || []).map((k) => {
-        const jeM = (k.uloga || "").toLowerCase() === "mentor";
+      const praviKorisnici = (profiliData || []).map((p) => {
+        const jeM = (p.uloga || "").toLowerCase() === "mentor";
+        let kratakOpis = jeM ? "Mentor" : "Student";
+        if (p.opis) {
+          try {
+            const arr = JSON.parse(p.opis);
+            if (Array.isArray(arr) && arr[0]) {
+              kratakOpis = arr[0].slice(0, 45) + (arr[0].length > 45 ? "..." : "");
+            }
+          } catch {
+            kratakOpis = p.opis.slice(0, 45);
+          }
+        }
+
         return {
-          id: k.korisnik_id,
+          id: p.id,
           praviKorisnik: true,
           tip: jeM ? "mentor" : "student",
-          ime: k.ime_i_prezime || k.email.split("@")[0],
-          avatar_url: k.avatar_url || "",
-          predmeti: Array.isArray(k.predmeti) ? k.predmeti : [],
-          naplata: jeM && typeof k.cena_po_satu === "number" ? k.cena_po_satu : null,
-          skola: Array.isArray(k.skole) ? k.skole.join(", ") : "",
-          detalji: jeM ? "Verifikovani mentor" : "Student",
-          slobodan: true
+          ime: p.ime || "Korisnik",
+          avatar_url: p.avatar_url || "",
+          predmeti: Array.isArray(p.predmeti) ? p.predmeti : [],
+          naplata: jeM && typeof p.cena_po_satu === "number" ? p.cena_po_satu : null,
+          skola: p.skola || "—",
+          detalji: kratakOpis,
+          slobodan: p.slobodan_odmah !== false
         };
       });
 
-      setStavke([...praviKorisnici, ...DEMO_STAVKE]);
+      // 2. Povuci sve timove iz tabele "tim"
+      const { data: timoviData } = await db
+        .from("tim")
+        .select("*, tim_clan(status)")
+        .limit(50);
+
+      const praviTimovi = (timoviData || []).map((t) => ({
+        id: t.tim_id,
+        praviTim: true,
+        tip: "tim",
+        ime: t.naziv,
+        avatar_url: "",
+        predmeti: t.predmet ? [t.predmet] : [],
+        vidljivost: t.vidljivost || "Public",
+        kod: t.kod_tima || "",
+        skola: t.skola || "—",
+        // tim_clan sadrži i admina; zahtevi koji čekaju se ne broje
+        detalji: `${(t.tim_clan || []).filter((c) => c.status === "clan").length} / ${t.max_clanova || 4} člana`,
+        slobodan: true
+      }));
+
+      setStavke([...praviKorisnici, ...praviTimovi, ...DEMO_STAVKE]);
     } catch (err) {
       console.error("Greška pri osvežavanju pretrage:", err);
       setStavke(DEMO_STAVKE);
@@ -250,14 +253,12 @@ function SearchApp() {
     setCenaDropdownOtvoren(false);
   }
 
-  // Filtrirane škole u mini search baru unutar dropdowna (ćirilica/latinica + case-insensitive)
   const predlozeneSkole = useMemo(() => {
     const q = normalizujTekst(skolaUpit.trim());
     if (!q) return SVE_SKOLE;
     return SVE_SKOLE.filter((s) => normalizujTekst(s).includes(q));
   }, [skolaUpit]);
 
-  // Spisak trenutno uklonjenih objekata za prikaz u mini prozoru
   const odbijeneStavke = useMemo(() => {
     return stavke.filter((s) => odbijeniIds.includes(s.id));
   }, [stavke, odbijeniIds]);
@@ -330,20 +331,32 @@ function SearchApp() {
   async function prihvatiOsobu(item) {
     setPrihvaceniIds((prev) => ({ ...prev, [item.id]: true }));
 
-    if (user && item.praviKorisnik) {
-      try {
-        const mojeIme = user.user_metadata?.ime || user.email.split("@")[0];
-        await db.from("obavestenje").insert([
-          {
-            korisnik_id: item.id,
-            naslov: "Novi zahtev za povezivanje",
-            tekst: `${mojeIme} želi da se poveže sa tobom. Odobri zahtev da biste otvorili chat.`,
-            procitano: false
-          }
-        ]);
-      } catch (err) {
-        console.warn("Obaveštenje sačuvano lokalno:", err);
-      }
+    if (!user) return;
+    const jaSamMentor = (user.user_metadata?.uloga || "").toLowerCase() === "mentor";
+    const vrati = () => setPrihvaceniIds((prev) => { const k = { ...prev }; delete k[item.id]; return k; });
+
+    // Pravi javni tim iz baze -> zahtev za ulazak (admin tima odobrava)
+    if (item.praviTim && item.vidljivost !== "Private") {
+      const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: item.id });
+      if (error) { vrati(); return alert(error.message); }
+      alert(`Zahtev za ulazak u tim "${item.ime}" je poslat. Admin tima treba da ga odobri.`);
+      osveziListu();
+      return;
+    }
+
+    // Student -> mentor: match zahtev (mentor ga prihvata u inboxu, supabase/matchovanje.sql)
+    if (item.praviKorisnik && item.tip === "mentor" && !jaSamMentor) {
+      const { error } = await db.rpc("posalji_match", { p_mentor: item.id });
+      if (error) { vrati(); return alert(error.message); }
+      alert(`Match je poslat mentoru ${item.ime}. Dobićeš obaveštenje kad odgovori.`);
+      return;
+    }
+
+    // Ostalo (npr. mentor -> student) za sada nema akciju u bazi:
+    // match šalju studenti, a mentor ga prihvata u inboxu.
+    if (item.praviKorisnik) {
+      vrati();
+      alert("Match šalju studenti i timovi. Kad ti neko pošalje match, prihvatićeš ga u inboxu.");
     }
   }
 
@@ -373,6 +386,7 @@ function SearchApp() {
     if (error) return alert(error.message);
     alert(`Zahtev za ulazak u tim sa kodom ${kod} je poslat. Admin tima treba da ga odobri.`);
     setPrivatniKod("");
+    osveziListu();
   }
 
   const brojAktivnihFiltera = [
@@ -472,7 +486,6 @@ function SearchApp() {
             {/* Dropdown filteri + ••• + Primeni & Resetuj */}
             <div className="filter-toolbar">
               <div className="filter-dropdowns-group">
-                {/* 1. Kategorija */}
                 <select
                   className={`filter-select ${draftFilteri.kategorija !== "sve" ? "has-value" : ""}`}
                   value={draftFilteri.kategorija}
@@ -485,7 +498,6 @@ function SearchApp() {
                   <option value="tim">Timovi</option>
                 </select>
 
-                {/* 2. Predmet / Privremena lekcija */}
                 <select
                   className={`filter-select ${draftFilteri.predmet ? "has-value" : ""}`}
                   value={draftFilteri.predmet}
@@ -498,7 +510,7 @@ function SearchApp() {
                   ))}
                 </select>
 
-                {/* 3. Škola / Fakultet sa mini search barom unutra */}
+                {/* Škola / Fakultet */}
                 <div className="school-dropdown-wrap" ref={skolaWrapRef}>
                   <button
                     type="button"
@@ -556,7 +568,7 @@ function SearchApp() {
                   )}
                 </div>
 
-                {/* 4. Ciljana cena (ukucaš cenu -> sortira prvo najbliže toj ceni) */}
+                {/* Ciljana cena */}
                 <div className="school-dropdown-wrap" ref={cenaWrapRef}>
                   <button
                     type="button"
@@ -622,7 +634,7 @@ function SearchApp() {
                   )}
                 </div>
 
-                {/* 5. Tri tačke (•••) -> otvara uređeni prozor sa svim filterima */}
+                {/* Tri tačke (•••) */}
                 <button
                   type="button"
                   className={`more-dots-btn ${sviFilteriModalOtvoren || brojAktivnihFiltera > 0 ? "active" : ""}`}
@@ -634,7 +646,6 @@ function SearchApp() {
                 </button>
               </div>
 
-              {/* Desno od tri tačke: Primeni filtere + Resetuj */}
               <div className="filter-actions-group">
                 <button type="button" className="btn-filter-apply" onClick={primeniFiltere}>
                   Primeni filtere
@@ -724,9 +735,7 @@ function SearchApp() {
                     {sortPolje === "najbliza_cena"
                       ? "★ Najbliže"
                       : sortPolje === "naplata"
-                      ? sortSmer === "asc"
-                        ? "▲"
-                        : "▼"
+                      ? sortSmer === "asc" ? "▲" : "▼"
                       : ""}
                   </th>
                   <th className={sortPolje === "skola" ? "sorted-col" : ""} onClick={() => promeniSort("skola")}>
@@ -782,20 +791,24 @@ function SearchApp() {
                       {/* Kolona 2: Predmeti / Privremene lekcije */}
                       <td>
                         <div className="subject-tags-wrap">
-                          {(item.predmeti || []).map((p, idx) => (
-                            <span key={idx} className="subject-mini-tag">
-                              {p}
-                            </span>
-                          ))}
+                          {(item.predmeti || []).length > 0 ? (
+                            item.predmeti.map((p, idx) => (
+                              <span key={idx} className="subject-mini-tag">
+                                {p}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="muted-cell">—</span>
+                          )}
                         </div>
                       </td>
 
-                      {/* Kolona 3: Prosečna naplata + koliko je blizu ukucanoj ceni */}
+                      {/* Kolona 3: Prosečna naplata + razlika od tražene */}
                       <td>
                         {item.tip === "mentor" ? (
                           <div>
                             <span className="price-cell">
-                              {typeof item.naplata === "number" ? `${item.naplata} RSD / h` : "Cena nije navedena"}
+                              {typeof item.naplata === "number" ? `${item.naplata} RSD / h` : "Po dogovoru"}
                             </span>
                             {razlikaCene !== null && (
                               <span className="price-diff-hint">
@@ -820,19 +833,21 @@ function SearchApp() {
                         </div>
                       </td>
 
-                      {/* Kolona 5: Prihvati / Odbij */}
+                      {/* Kolona 5: Tvoj originalni UI za Prihvati / Odbij */}
                       <td>
                         {vecPoslatZahtev ? (
-                          <span className="pending-request-badge">✓ Zahtev poslat u Inbox</span>
+                          <span className="pending-request-badge">
+                            {item.tip === "tim" ? "✓ Član tima" : "✓ Zahtev poslat u Inbox"}
+                          </span>
                         ) : (
                           <div className="decision-actions">
                             <button
                               type="button"
                               className="btn-accept-match"
                               onClick={() => prihvatiOsobu(item)}
-                              title="Pošalji zahtev u Inbox za odobrenje"
+                              title={item.tip === "tim" ? "Pridruži se timu" : "Pošalji zahtev u Inbox za odobrenje"}
                             >
-                              ✓ Prihvati
+                              {item.tip === "tim" ? "✓ Pridruži se" : "✓ Prihvati"}
                             </button>
                             <button
                               type="button"
