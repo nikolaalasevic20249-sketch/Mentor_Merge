@@ -528,14 +528,14 @@ function SearchApp() {
   }
 
   function stanjeZa(item) {
-    // 1. Demo kartice — uvek "Poveži se" pa "Zahtev poslat"
+    // 1. Demo stavke — uvek "Poveži se" pa "Zahtev poslat"
     if (!item.praviKorisnik && !item.praviTim) {
       return prihvaceniIds[item.id]
         ? { vrsta: "oznaka", tekst: "Zahtev poslat" }
         : {
             vrsta: "dugme",
             tekst: "Poveži se",
-            naslov: "Pošalji zahtev adminu tima"
+            naslov: "Pošalji zahtev"
           };
     }
 
@@ -571,7 +571,7 @@ function SearchApp() {
       return { vrsta: "link", tekst: "Otvori razgovor", href: razgovorLink(item, item.razgovorId) };
     }
 
-    // 4. MENTOR <-> STUDENT ili MENTOR <-> TIM (identičan tok povezivanja)
+    // 4. MENTOR <-> STUDENT ili MENTOR <-> TIM (identičan tok povezivanja, uključujući Private timove)
     const kljuc = jaSamMentor ? String(item.id) : `${item.id}|${kaoTim || "ja"}`;
     const s = matchStanje[kljuc];
 
@@ -616,7 +616,7 @@ function SearchApp() {
         return;
       }
 
-      // Mentor šalje zahtev timu ili studentu / Student šalje zahtev mentoru
+      // Mentor šalje zahtev timu (Public ili Private) ili studentu / Student šalje zahtev mentoru
       const parametri = item.praviTim
         ? { p_tim: item.id }
         : jaSamMentor
@@ -952,7 +952,7 @@ function SearchApp() {
                     className="search-input code-join-input"
                     value={privatniKod}
                     onChange={(e) => setPrivatniKod(e.target.value)}
-                    placeholder="Kod tima (5 znakova)"
+                    placeholder="Kod tima (6 znakova)"
                     maxLength={6}
                   />
                   <button type="submit" className="btn-filter-apply">

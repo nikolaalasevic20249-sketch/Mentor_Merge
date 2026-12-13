@@ -196,22 +196,50 @@ select.search-input { cursor: pointer; }
 .info-label { color: var(--text-secondary); }
 .info-value { text-align: right; word-break: break-all; font-weight: 700; }
 
-/* Donja navigacija */
+/* Donja navigacija — identična velika verzija (680px) na SVIM stranicama */
 .bottom-nav {
-  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-  width: min(88vw, 680px); height: 68px; display: flex; gap: 8px; padding: 8px;
-  background: rgba(21, 27, 38, 0.92); backdrop-filter: blur(12px);
-  border: 1.5px solid var(--border-card); border-radius: var(--radius-card);
-  box-shadow: 0 14px 32px rgba(4, 6, 36, 0.55); z-index: 40;
+  position: fixed !important;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(88vw, 680px) !important;
+  height: 68px !important;
+  display: flex !important;
+  gap: 8px !important;
+  padding: 8px !important;
+  background: rgba(21, 27, 38, 0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1.5px solid var(--border-card) !important;
+  border-radius: var(--radius-card) !important;
+  box-shadow: 0 14px 32px rgba(4, 6, 36, 0.55) !important;
+  z-index: 900 !important;
 }
 .bottom-nav a {
-  flex: 1; display: flex; justify-content: center; align-items: center;
-  border-radius: var(--radius-btn); border: 1px solid transparent; transition: 0.2s;
+  flex: 1 !important;
+  height: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  border-radius: var(--radius-btn) !important;
+  border: 1px solid transparent !important;
+  transition: 0.2s !important;
 }
-.bottom-nav a:hover { background: var(--bg-secondary-hover); }
-.bottom-nav a[aria-current="page"] { background: var(--accent-soft); border-color: rgba(0, 229, 153, 0.35); }
-.bottom-nav a[aria-current="page"] svg { stroke: var(--accent); }
-.bottom-nav svg { width: 24px; height: 24px; fill: none; stroke: var(--text-secondary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bottom-nav a:hover { background: var(--bg-secondary-hover) !important; }
+.bottom-nav a[aria-current="page"] {
+  background: var(--accent-soft) !important;
+  border-color: rgba(0, 229, 153, 0.35) !important;
+}
+.bottom-nav a[aria-current="page"] svg { stroke: var(--accent) !important; }
+.bottom-nav svg {
+  width: 24px !important;
+  height: 24px !important;
+  fill: none !important;
+  stroke: var(--text-secondary) !important;
+  stroke-width: 2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
 
 @media (max-width: 640px) {
   main { width: 92vw; }
