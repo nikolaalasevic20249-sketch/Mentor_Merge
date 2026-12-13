@@ -117,24 +117,34 @@ function PublicProfileApp() {
         return;
       }
 
+      const jaSamMentor = (ja?.user_metadata?.uloga || "").toLowerCase() === "mentor";
+      let jeAdminNekiTim = false;
+
+      if (ja && !jaSamMentor) {
+        const { data: sviMojiTimovi } = await db
+          .from("tim")
+          .select("tim_id, naziv, mentor_id")
+          .eq("admin_id", ja.id);
+        const lista = sviMojiTimovi || [];
+        jeAdminNekiTim = lista.length > 0;
+        setAdminTimovi(lista.filter((t) => !t.mentor_id));
+      }
+
       const demoId = targetUserId || targetTimId;
       if (DEMO_PROFILI[demoId]) {
-        setProfil(DEMO_PROFILI[demoId]);
+        const dp = DEMO_PROFILI[demoId];
+        if (ja && jaSamMentor && dp.tip === "mentor") {
+          setGreska("Pristup profilu nije dostupan.");
+          return;
+        }
+        if (ja && !jaSamMentor && !jeAdminNekiTim && dp.tip === "student") {
+          setGreska("Pristup profilu nije dostupan.");
+          return;
+        }
+        setProfil(dp);
         return;
       }
 
-      const jaSamMentor = (ja?.user_metadata?.uloga || "").toLowerCase() === "mentor";
-
-      if (ja && !jaSamMentor) {
-        const { data: mojiTimovi } = await db
-          .from("tim")
-          .select("tim_id, naziv")
-          .eq("admin_id", ja.id)
-          .is("mentor_id", null);
-        setAdminTimovi(mojiTimovi || []);
-      }
-
-      // 1. Korisnički profil (Mentor / Student)
       if (targetUserId) {
         if (ja && targetUserId === ja.id) {
           window.location.href = "account.html";
@@ -148,7 +158,6 @@ function PublicProfileApp() {
           .maybeSingle();
 
         if (error) {
-          console.error("Supabase profil greška:", error);
           setGreska(`Greška baze: ${error.message}`);
           return;
         }
@@ -159,6 +168,16 @@ function PublicProfileApp() {
         }
 
         const jeM = (p.uloga || "").toLowerCase() === "mentor";
+
+        if (ja && jaSamMentor && jeM) {
+          setGreska("Pristup profilu nije dostupan.");
+          return;
+        }
+        if (ja && !jaSamMentor && !jeAdminNekiTim && !jeM) {
+          setGreska("Pristup profilu nije dostupan.");
+          return;
+        }
+
         setProfil({
           id: p.id,
           praviKorisnik: true,
@@ -172,7 +191,6 @@ function PublicProfileApp() {
           slobodan: p.slobodan_odmah !== false
         });
 
-        // Bezbedan upit za status veze bez ugnježdenog .or(and(...))
         if (ja && jeM !== jaSamMentor) {
           const mentorId = jeM ? targetUserId : ja.id;
           const studentId = jeM ? ja.id : targetUserId;
@@ -202,7 +220,6 @@ function PublicProfileApp() {
         return;
       }
 
-      // 2. Profil tima
       if (targetTimId) {
         const { data: t, error } = await db
           .from("tim")
@@ -211,7 +228,6 @@ function PublicProfileApp() {
           .maybeSingle();
 
         if (error) {
-          console.error("Supabase tim greška:", error);
           setGreska(`Greška baze: ${error.message}`);
           return;
         }
@@ -280,7 +296,6 @@ function PublicProfileApp() {
         }
       }
     } catch (err) {
-      console.error("Greška pri učitavanju profila:", err);
       setGreska(`Greška: ${err?.message || "Nepoznata greška pri učitavanju profila."}`);
     } finally {
       setUcitavaSe(false);
@@ -311,8 +326,7 @@ function PublicProfileApp() {
     try {
       if (profil.praviTim && !jaSamMentor) {
         const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: profil.id });
-        if (error) return alert(error.message);
-        alert(`Zahtev za ulazak u tim "${profil.ime}" je poslat adminu tima.`);
+        if (error) return;
         await ucitajSve();
         return;
       }
@@ -324,13 +338,12 @@ function PublicProfileApp() {
         : { p_osoba: profil.id, p_tim: kaoTim || null };
 
       const { data, error } = await db.rpc("posalji_match", parametri);
-      if (error) return alert(error.message);
+      if (error) return;
 
       if (data?.status === "prihvacen") {
         window.location.href = razgovorUrl(data.razgovor_id);
         return;
       }
-      alert(`Zahtev za povezivanje je poslat korisniku ${profil.ime}.`);
       await ucitajSve();
     } finally {
       setRadiNa(false);
@@ -353,13 +366,13 @@ function PublicProfileApp() {
     if (uklonjen) {
       return (
         <div className="profile-primary-buttons">
-          <span className="profile-state-badge muted">✕ Uklonjen iz tvog prikaza</span>
+          <span className="profile-state-badge muted">Uklonjen iz tvog prikaza</span>
           <button
             type="button"
             className="back-to-search-btn"
             onClick={() => setUklonjen(false)}
           >
-            ↺ Vrati prikaz
+            Vrati prikaz
           </button>
         </div>
       );
@@ -370,16 +383,16 @@ function PublicProfileApp() {
         return (
           <div className="profile-primary-buttons">
             <a href={razgovorUrl(profil.razgovorId)} className="btn-profile-connect">
-              💬 Pošalji poruku timu
+              Pošalji poruku timu
             </a>
           </div>
         );
       }
       if (clanstvoStatus === "ceka") {
-        return <span className="profile-state-badge">⏳ Zahtev poslat • čeka odobrenje admina</span>;
+        return <span className="profile-state-badge">Zahtev poslat</span>;
       }
       if (profil.vidljivost === "Private") {
-        return <span className="profile-state-badge muted">🔒 Privatni tim (ulaz preko koda u pretrazi)</span>;
+        return <span className="profile-state-badge muted">Privatni tim (ulaz preko koda u pretrazi)</span>;
       }
       return (
         <div className="profile-primary-buttons">
@@ -389,10 +402,10 @@ function PublicProfileApp() {
             onClick={poveziSe}
             disabled={radiNa}
           >
-            {radiNa ? "Šaljem..." : "✓ Pridruži se timu"}
+            {radiNa ? "Šaljem" : "Pridruži se timu"}
           </button>
           <button type="button" className="btn-profile-remove" onClick={ukloniIzPretrage}>
-            ✕ Ukloni
+            Ukloni
           </button>
         </div>
       );
@@ -402,7 +415,7 @@ function PublicProfileApp() {
       return (
         <div className="profile-primary-buttons">
           <a href={razgovorUrl(profil.razgovorId)} className="btn-profile-connect">
-            💬 Pošalji poruku
+            Pošalji poruku
           </a>
         </div>
       );
@@ -412,17 +425,17 @@ function PublicProfileApp() {
       return (
         <div className="profile-primary-buttons">
           <span className="profile-state-badge muted">
-            {profil.tip === "mentor" ? "Kolega mentor" : "Kolega student"}
+            {profil.tip === "mentor" ? "Mentor" : "Student"}
           </span>
           <button type="button" className="btn-profile-remove" onClick={ukloniIzPretrage}>
-            ✕ Ukloni
+            Ukloni
           </button>
         </div>
       );
     }
 
     if (vezaStanje?.status === "ceka" && vezaStanje.jaPoslao) {
-      return <span className="profile-state-badge">⏳ Zahtev poslat • čeka odgovor</span>;
+      return <span className="profile-state-badge">Zahtev poslat</span>;
     }
 
     if (vezaStanje?.status === "ceka" && !vezaStanje.jaPoslao) {
@@ -434,10 +447,10 @@ function PublicProfileApp() {
             onClick={poveziSe}
             disabled={radiNa}
           >
-            {radiNa ? "Prihvatam..." : "✓ Prihvati zahtev"}
+            {radiNa ? "Prihvatam" : "Prihvati zahtev"}
           </button>
           <button type="button" className="btn-profile-remove" onClick={ukloniIzPretrage}>
-            ✕ Ukloni
+            Ukloni
           </button>
         </div>
       );
@@ -476,10 +489,10 @@ function PublicProfileApp() {
             onClick={poveziSe}
             disabled={radiNa}
           >
-            {radiNa ? "Šaljem..." : "✓ Poveži se"}
+            {radiNa ? "Šaljem" : "Poveži se"}
           </button>
           <button type="button" className="btn-profile-remove" onClick={ukloniIzPretrage}>
-            ✕ Ukloni
+            Ukloni
           </button>
         </div>
       </>
@@ -490,13 +503,22 @@ function PublicProfileApp() {
     <div>
       <div className="profile-top-bar">
         <a href="search.html" className="back-to-search-btn">
-          ← Nazad na pretragu
+          Nazad na pretragu
         </a>
       </div>
 
       {ucitavaSe && (
-        <div className="bubble-card" style={{ textAlign: "center", padding: "40px 20px" }}>
-          <p className="subtitle">Učitavanje profila...</p>
+        <div>
+          <div className="bubble-card skeleton-box" style={{ height: "165px", marginBottom: "18px" }} />
+          <div className="profile-stats-strip">
+            <div className="bubble-card skeleton-box" style={{ height: "78px" }} />
+            <div className="bubble-card skeleton-box" style={{ height: "78px" }} />
+            <div className="bubble-card skeleton-box" style={{ height: "78px" }} />
+          </div>
+          <div className="profile-details-grid">
+            <div className="bubble-card skeleton-box" style={{ height: "180px" }} />
+            <div className="bubble-card skeleton-box" style={{ height: "180px" }} />
+          </div>
         </div>
       )}
 
@@ -537,7 +559,7 @@ function PublicProfileApp() {
                         ? "Mentor"
                         : profil.tip === "student"
                         ? "Student"
-                        : `Tim • ${profil.vidljivost}`}
+                        : `Tim (${profil.vidljivost})`}
                     </span>
 
                     {profil.tip !== "tim" && (
@@ -551,7 +573,7 @@ function PublicProfileApp() {
                   <h1>{profil.ime}</h1>
 
                   {profil.skola && (
-                    <p className="profile-school-sub">🎓 {profil.skola}</p>
+                    <p className="profile-school-sub">{profil.skola}</p>
                   )}
                 </div>
               </div>
