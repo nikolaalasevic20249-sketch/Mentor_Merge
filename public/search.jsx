@@ -161,6 +161,9 @@ function SearchApp() {
   const [draftFilteri, setDraftFilteri] = useState(POCETNI_FILTERI);
   const [aktivniFilteri, setAktivniFilteri] = useState(POCETNI_FILTERI);
 
+  const [predmetDropdownOtvoren, setPredmetDropdownOtvoren] = useState(false);
+  const predmetWrapRef = useRef(null);
+
   const [skolaDropdownOtvoren, setSkolaDropdownOtvoren] = useState(false);
   const [skolaUpit, setSkolaUpit] = useState("");
   const skolaWrapRef = useRef(null);
@@ -207,6 +210,9 @@ function SearchApp() {
 
   useEffect(() => {
     function zatvoriNaKlikVan(e) {
+      if (predmetWrapRef.current && !predmetWrapRef.current.contains(e.target)) {
+        setPredmetDropdownOtvoren(false);
+      }
       if (skolaWrapRef.current && !skolaWrapRef.current.contains(e.target)) {
         setSkolaDropdownOtvoren(false);
       }
@@ -370,6 +376,7 @@ function SearchApp() {
       setSortSmer("asc");
     }
     setSviFilteriModalOtvoren(false);
+    setPredmetDropdownOtvoren(false);
     setSkolaDropdownOtvoren(false);
     setCenaDropdownOtvoren(false);
   }
@@ -384,6 +391,7 @@ function SearchApp() {
       setSortSmer("asc");
     }
     setSviFilteriModalOtvoren(false);
+    setPredmetDropdownOtvoren(false);
     setSkolaDropdownOtvoren(false);
     setCenaDropdownOtvoren(false);
   }
@@ -880,20 +888,74 @@ function SearchApp() {
                   <option value="tim">Timovi</option>
                 </select>
 
-                {/* Filter za predmete prikazuje se samo ako korisnik ima upisane svoje predmete */}
-                {imaSvojePredmete && (
-                  <select
-                    className={`filter-select ${draftFilteri.predmet ? "has-value" : ""}`}
-                    value={draftFilteri.predmet}
-                    onChange={(e) => setDraftFilteri({ ...draftFilteri, predmet: e.target.value })}
-                    aria-label="Moji predmeti"
+                {/* Predmeti: uvek vidljivo dugme; ako nema izabranih predmeta vodi na account.html */}
+                <div className="school-dropdown-wrap" ref={predmetWrapRef}>
+                  <button
+                    type="button"
+                    className={`school-trigger-btn ${draftFilteri.predmet ? "has-value" : ""}`}
+                    onClick={() => {
+                      setPredmetDropdownOtvoren((prev) => !prev);
+                      setSkolaDropdownOtvoren(false);
+                      setCenaDropdownOtvoren(false);
+                    }}
                   >
-                    <option value="">Predmet: Svi moji</option>
-                    {mojiPredmeti.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                )}
+                    <span>
+                      {draftFilteri.predmet
+                        ? `Predmet: ${draftFilteri.predmet}`
+                        : "Predmeti"}
+                    </span>
+                  </button>
+
+                  {predmetDropdownOtvoren && (
+                    <div className="school-popover">
+                      {!imaSvojePredmete ? (
+                        <div style={{ padding: "4px 2px" }}>
+                          <p className="popover-helper-note" style={{ marginBottom: "10px" }}>
+                            Dodaj predmete da bi mogao filtrirati
+                          </p>
+                          <a
+                            href="account.html"
+                            className="btn-filter-apply"
+                            style={{
+                              display: "block",
+                              textAlign: "center",
+                              textDecoration: "none",
+                              width: "100%"
+                            }}
+                          >
+                            Dodaj predmete
+                          </a>
+                        </div>
+                      ) : (
+                        <div className="school-options-list">
+                          <button
+                            type="button"
+                            className={`school-option-item ${!draftFilteri.predmet ? "selected" : ""}`}
+                            onClick={() => {
+                              setDraftFilteri({ ...draftFilteri, predmet: "" });
+                              setPredmetDropdownOtvoren(false);
+                            }}
+                          >
+                            Svi moji predmeti
+                          </button>
+                          {mojiPredmeti.map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              className={`school-option-item ${draftFilteri.predmet === p ? "selected" : ""}`}
+                              onClick={() => {
+                                setDraftFilteri({ ...draftFilteri, predmet: p });
+                                setPredmetDropdownOtvoren(false);
+                              }}
+                            >
+                              {p}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 {/* Škola / Fakultet */}
                 <div className="school-dropdown-wrap" ref={skolaWrapRef}>
@@ -902,6 +964,7 @@ function SearchApp() {
                     className={`school-trigger-btn ${draftFilteri.skola ? "has-value" : ""}`}
                     onClick={() => {
                       setSkolaDropdownOtvoren((prev) => !prev);
+                      setPredmetDropdownOtvoren(false);
                       setCenaDropdownOtvoren(false);
                     }}
                   >
@@ -960,6 +1023,7 @@ function SearchApp() {
                       className={`school-trigger-btn ${draftFilteri.ciljanaCena !== "" ? "has-value" : ""}`}
                       onClick={() => {
                         setCenaDropdownOtvoren((prev) => !prev);
+                        setPredmetDropdownOtvoren(false);
                         setSkolaDropdownOtvoren(false);
                       }}
                     >
@@ -1534,26 +1598,45 @@ function SearchApp() {
                 <span className="field-hint-clear">Određuje ko se prikazuje u pretrazi.</span>
               </div>
 
-              {imaSvojePredmete && (
-                <div className="filter-field-box">
-                  <label>{jaSamMentor ? "Predmet koji predaješ" : "Predmet iz privremenih"}</label>
-                  <select
-                    className="filter-select"
-                    value={draftFilteri.predmet}
-                    onChange={(e) => setDraftFilteri({ ...draftFilteri, predmet: e.target.value })}
-                  >
-                    <option value="">Svi moji predmeti</option>
-                    {mojiPredmeti.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                  <span className="field-hint-clear">
-                    {jaSamMentor
-                      ? "Filtrira po predmetima koje si dodao u svoj profil."
-                      : "Filtrira po predmetima koje učiš."}
-                  </span>
-                </div>
-              )}
+              <div className="filter-field-box">
+                <label>{jaSamMentor ? "Predmet koji predaješ" : "Predmet iz privremenih"}</label>
+                {!imaSvojePredmete ? (
+                  <>
+                    <a
+                      href="account.html"
+                      className="btn-filter-apply"
+                      style={{
+                        display: "block",
+                        textAlign: "center",
+                        textDecoration: "none"
+                      }}
+                    >
+                      Dodaj predmete
+                    </a>
+                    <span className="field-hint-clear">
+                      Dodaj predmete da bi mogao filtrirati
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <select
+                      className="filter-select"
+                      value={draftFilteri.predmet}
+                      onChange={(e) => setDraftFilteri({ ...draftFilteri, predmet: e.target.value })}
+                    >
+                      <option value="">Svi moji predmeti</option>
+                      {mojiPredmeti.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                    <span className="field-hint-clear">
+                      {jaSamMentor
+                        ? "Filtrira po predmetima koje si dodao u svoj profil."
+                        : "Filtrira po predmetima koje učiš."}
+                    </span>
+                  </>
+                )}
+              </div>
 
               <div className="filter-field-box full-span">
                 <label>Škola ili fakultet</label>
