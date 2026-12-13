@@ -1,3 +1,42 @@
+/* 1. Trenutna tamna pozadina pre nego što se bilo šta učita — nema belog bljeska */
+html, body {
+  background-color: #0B0E59;
+  color: #F9FAFB;
+  margin: 0;
+}
+
+/* 2. Glatki prelaz između stranica (native Chrome/Edge/Safari View Transitions) */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: pageFadeOut 0.16s ease-out forwards;
+}
+
+::view-transition-new(root) {
+  animation: pageFadeIn 0.22s ease-out forwards;
+}
+
+@keyframes pageFadeOut {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-4px); }
+}
+
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 3. Clean animacija pojavljivanja sadržaja kada React završi render */
+#root > * {
+  animation: contentReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes contentReveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 /* Header sa prekidačem List / Slide */
 .search-header-row {
   display: flex;
