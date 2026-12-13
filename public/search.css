@@ -1,42 +1,3 @@
-/* 1. Trenutna tamna pozadina pre nego što se bilo šta učita — nema belog bljeska */
-html, body {
-  background-color: #0B0E59;
-  color: #F9FAFB;
-  margin: 0;
-}
-
-/* 2. Glatki prelaz između stranica (native Chrome/Edge/Safari View Transitions) */
-@view-transition {
-  navigation: auto;
-}
-
-::view-transition-old(root) {
-  animation: pageFadeOut 0.16s ease-out forwards;
-}
-
-::view-transition-new(root) {
-  animation: pageFadeIn 0.22s ease-out forwards;
-}
-
-@keyframes pageFadeOut {
-  from { opacity: 1; transform: translateY(0); }
-  to   { opacity: 0; transform: translateY(-4px); }
-}
-
-@keyframes pageFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* 3. Clean animacija pojavljivanja sadržaja kada React završi render */
-#root > * {
-  animation: contentReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes contentReveal {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
 /* Header sa prekidačem List / Slide */
 .search-header-row {
   display: flex;
@@ -51,8 +12,9 @@ html, body {
   margin: 0;
 }
 
-/* Prekidač List / Slide */
+/* Prekidač List / Slide sa klizećim belim indikatorom */
 .view-mode-switch {
+  position: relative;
   display: inline-flex;
   align-items: center;
   background: rgba(21, 27, 38, 0.95);
@@ -63,7 +25,27 @@ html, body {
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
+.view-switch-glider {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 54px;
+  height: 46px;
+  border-radius: 14px;
+  background: #F3F4F6;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.view-switch-glider.slide {
+  transform: translateX(58px);
+}
+
 .view-switch-btn {
+  position: relative;
+  z-index: 2;
   width: 54px;
   height: 46px;
   border: none;
@@ -74,7 +56,7 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.22s var(--spring);
+  transition: color 0.2s ease, transform 0.18s ease;
 }
 
 .view-switch-btn svg {
@@ -85,14 +67,10 @@ html, body {
 
 .view-switch-btn:hover:not(.active) {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
 }
 
 .view-switch-btn.active {
-  background: #F3F4F6;
   color: #0F172A;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-  transform: scale(1.02);
 }
 
 /* Search bar & Filter traka (List režim) */
@@ -101,7 +79,6 @@ html, body {
   margin-bottom: 16px;
 }
 
-/* Kompaktnija filter traka prilagođena širini Swipe kartice (60% ekrana) */
 .search-controls-card.swipe-adapted {
   max-width: 720px;
   margin: 0 auto 14px;
@@ -201,6 +178,12 @@ html, body {
   padding: 10px;
   box-shadow: 0 16px 34px rgba(4, 6, 36, 0.7);
   z-index: 35;
+  animation: popDrop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes popDrop {
+  from { opacity: 0; transform: scale(0.92) translateY(-6px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .school-mini-search {
@@ -273,7 +256,7 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: 0.2s;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, background 0.2s;
 }
 
 .more-dots-btn:hover,
@@ -281,6 +264,7 @@ html, body {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
+  transform: translateY(-2px);
 }
 
 .filter-actions-group {
@@ -301,12 +285,13 @@ html, body {
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 229, 153, 0.25);
-  transition: transform 0.18s var(--spring), background 0.18s;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s, box-shadow 0.2s;
 }
 
 .btn-filter-apply:hover {
   background: var(--accent-hover);
-  transform: translateY(-1px);
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 8px 22px rgba(0, 229, 153, 0.38);
 }
 
 .btn-filter-reset {
@@ -319,16 +304,26 @@ html, body {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.18s;
+  transition: transform 0.18s ease, background 0.18s, border-color 0.18s;
 }
 
 .btn-filter-reset:hover {
   color: #FFFFFF;
   border-color: rgba(243, 244, 246, 0.45);
   background: rgba(243, 244, 246, 0.15);
+  transform: translateY(-1px);
 }
 
-/* ===== UREĐENI MINI WINDOW ZA SVE FILTERE (•••) I VRATI UKLONJENE ===== */
+/* ===== MINI PROZORI (FILTERI, UKLONJENI, ZAHTEVI) ===== */
+.modal-backdrop {
+  animation: fadeBackdrop 0.18s ease-out;
+}
+
+@keyframes fadeBackdrop {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 .all-filters-modal {
   max-width: 560px;
   width: 100%;
@@ -337,6 +332,12 @@ html, body {
   background: #141928;
   border: 1.5px solid rgba(0, 229, 153, 0.42);
   box-shadow: 0 24px 54px rgba(2, 4, 24, 0.85);
+  animation: modalSpringPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modalSpringPop {
+  from { opacity: 0; transform: scale(0.9) translateY(14px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .modal-header-clean {
@@ -382,6 +383,7 @@ html, body {
 .modal-close-icon:hover {
   border-color: var(--accent);
   color: var(--accent);
+  transform: scale(1.06);
 }
 
 .filters-modal-grid {
@@ -461,12 +463,12 @@ html, body {
   border-top: 1px solid rgba(243, 244, 246, 0.12);
 }
 
-/* Lista uklonjenih naloga u modal prozoru */
+/* Liste u modalima (Uklonjeni + Zahtevi za povezivanje) */
 .dismissed-modal-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: 310px;
+  max-height: 340px;
   overflow-y: auto;
   margin: 16px 0 18px;
   padding-right: 4px;
@@ -481,6 +483,16 @@ html, body {
   border-radius: 14px;
   background: rgba(11, 14, 89, 0.35);
   border: 1px solid rgba(243, 244, 246, 0.12);
+}
+
+.dismissed-person-row.status-accepted {
+  border-color: rgba(0, 229, 153, 0.38);
+  background: rgba(0, 229, 153, 0.07);
+}
+
+.dismissed-person-row.status-rejected {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.08);
 }
 
 .dismissed-person-info {
@@ -526,9 +538,10 @@ html, body {
 .btn-restore-one:hover {
   background: var(--accent);
   color: #0B0E59;
+  transform: translateY(-1px);
 }
 
-/* Status, Refresh dugme & Sort traka iznad tabele / kartice */
+/* Status, Refresh dugme, Zahtevi dugme & Sort traka */
 .explorer-meta-bar {
   display: flex;
   justify-content: space-between;
@@ -599,6 +612,43 @@ html, body {
   to { transform: rotate(360deg); }
 }
 
+.requests-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(96, 165, 250, 0.4);
+  background: rgba(96, 165, 250, 0.14);
+  color: #93C5FD;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.18s var(--spring), background 0.18s, border-color 0.18s;
+}
+
+.requests-mini-btn:hover {
+  background: rgba(96, 165, 250, 0.24);
+  border-color: #60A5FA;
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.req-count-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #60A5FA;
+  color: #0B0E59;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.req-count-pill.alert {
+  background: #f87171;
+  color: #FFFFFF;
+}
+
 .undo-dismiss-btn {
   padding: 6px 12px;
   border-radius: var(--radius-sm);
@@ -666,7 +716,7 @@ html, body {
 
 .explorer-table tbody tr {
   border-bottom: 1px solid rgba(243, 244, 246, 0.08);
-  transition: background 0.15s ease;
+  transition: background 0.22s ease, box-shadow 0.22s ease;
 }
 
 .explorer-table tbody tr:last-child {
@@ -675,6 +725,11 @@ html, body {
 
 .explorer-table tbody tr:hover {
   background: rgba(0, 229, 153, 0.06);
+}
+
+.explorer-table tbody tr.row-green-flash {
+  background: rgba(0, 229, 153, 0.22) !important;
+  box-shadow: inset 0 0 24px rgba(0, 229, 153, 0.35);
 }
 
 .explorer-table td {
@@ -690,7 +745,6 @@ html, body {
   text-align: right;
 }
 
-/* Kolona 1: Ikona + Ime */
 .explorer-person-cell {
   display: flex;
   align-items: center;
@@ -765,7 +819,6 @@ html, body {
   color: #FF8A2B;
 }
 
-/* Bedževi u kolonama */
 .subject-tags-wrap {
   display: flex;
   flex-wrap: wrap;
@@ -800,7 +853,6 @@ html, body {
   color: #CBD5E1;
 }
 
-/* Dugmad za Povezivanje / Odbij u svakom redu */
 .decision-actions {
   display: inline-flex;
   align-items: center;
@@ -822,12 +874,13 @@ html, body {
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.18s var(--spring), background 0.18s;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s, box-shadow 0.2s;
 }
 
-.btn-accept-match:hover {
+.btn-accept-match:hover:not(:disabled) {
   background: var(--accent-hover);
-  transform: scale(1.04);
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 6px 18px rgba(0, 229, 153, 0.35);
 }
 
 .btn-reject-match {
@@ -844,12 +897,13 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.18s var(--spring), background 0.18s;
+  transition: transform 0.18s var(--spring), background 0.18s, box-shadow 0.18s;
 }
 
 .btn-reject-match:hover {
   background: rgba(248, 113, 113, 0.25);
-  transform: scale(1.06);
+  transform: scale(1.07);
+  box-shadow: 0 4px 14px rgba(248, 113, 113, 0.28);
 }
 
 .pending-request-badge {
@@ -905,7 +959,7 @@ html, body {
   font-weight: 700;
 }
 
-/* ===== CLEAN SWIPE KARTICA (60% EKRANA, BEZ SRCA, BEZ REWIND-A) ===== */
+/* ===== CLEAN SWIPE KARTICA SA BOČNIM STRELICAMA I GREEN FLASH-OM ===== */
 .swipe-arena {
   display: flex;
   flex-direction: column;
@@ -940,7 +994,7 @@ html, body {
   width: 100%;
   min-height: 60vh;
   margin-bottom: 0;
-  padding: 30px 32px 26px;
+  padding: 30px 44px 26px;
   border-radius: 26px;
   background: linear-gradient(165deg, #161E31 0%, #0E1324 100%);
   border: 1.5px solid rgba(0, 229, 153, 0.32);
@@ -948,16 +1002,86 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  overflow: hidden;
   touch-action: pan-y;
   cursor: grab;
-  will-change: transform;
+  will-change: transform, box-shadow, border-color;
+  transition: box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .swipe-card-active:active {
   cursor: grabbing;
 }
 
-/* Clean pečati pri prevlačenju */
+.swipe-card-active.green-success-glow {
+  border-color: #00E599 !important;
+  box-shadow: 0 0 48px rgba(0, 229, 153, 0.65), inset 0 0 38px rgba(0, 229, 153, 0.28) !important;
+}
+
+/* Bočne zone kartice: šire polje za klik, strelica je samo čist indikator */
+.card-edge-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24%;
+  min-width: 76px;
+  max-width: 150px;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 4;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.card-edge-zone.left {
+  left: 0;
+  justify-content: flex-start;
+  padding-left: 18px;
+  background: linear-gradient(90deg, rgba(248, 113, 113, 0.22) 0%, transparent 100%);
+  color: #f87171;
+}
+
+.card-edge-zone.right {
+  right: 0;
+  justify-content: flex-end;
+  padding-right: 18px;
+  background: linear-gradient(270deg, rgba(0, 229, 153, 0.22) 0%, transparent 100%);
+  color: var(--accent);
+}
+
+.card-edge-zone:hover {
+  opacity: 1;
+}
+
+.card-edge-zone.disabled {
+  cursor: default;
+}
+
+.card-edge-zone.disabled:hover {
+  opacity: 0.2;
+}
+
+.edge-arrow-indicator {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), text-shadow 0.2s ease;
+}
+
+.card-edge-zone.left:hover .edge-arrow-indicator {
+  transform: translateX(-3px);
+  text-shadow: 0 0 16px rgba(248, 113, 113, 0.85);
+}
+
+.card-edge-zone.right:hover .edge-arrow-indicator {
+  transform: translateX(3px);
+  text-shadow: 0 0 16px rgba(0, 229, 153, 0.85);
+}
+
+/* Pečati pri prevlačenju */
 .swipe-stamp {
   position: absolute;
   top: 28px;
@@ -975,7 +1099,7 @@ html, body {
   left: 26px;
   border: 2px solid var(--accent);
   color: var(--accent);
-  background: rgba(0, 229, 153, 0.14);
+  background: rgba(0, 229, 153, 0.16);
   transform: rotate(-8deg);
 }
 
@@ -983,7 +1107,7 @@ html, body {
   right: 26px;
   border: 2px solid #f87171;
   color: #f87171;
-  background: rgba(248, 113, 113, 0.14);
+  background: rgba(248, 113, 113, 0.16);
   transform: rotate(8deg);
 }
 
@@ -993,6 +1117,8 @@ html, body {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
+  position: relative;
+  z-index: 3;
 }
 
 .swipe-role-badge {
@@ -1030,13 +1156,14 @@ html, body {
   font-weight: 800;
 }
 
-/* Sredina kartice: klikabilna profilna slika i ime ka celom profilu */
 .swipe-hero-center {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   margin: 10px 0 20px;
+  position: relative;
+  z-index: 5;
 }
 
 .swipe-profile-link {
@@ -1045,7 +1172,6 @@ html, body {
   align-items: center;
   text-decoration: none;
   color: inherit;
-  group: true;
   transition: transform 0.18s var(--spring);
 }
 
@@ -1117,6 +1243,8 @@ html, body {
   line-height: 1.5;
   text-align: center;
   margin-bottom: 16px;
+  position: relative;
+  z-index: 3;
 }
 
 .swipe-subjects-center {
@@ -1125,6 +1253,8 @@ html, body {
   justify-content: center;
   gap: 8px;
   margin-bottom: 16px;
+  position: relative;
+  z-index: 3;
 }
 
 .swipe-subjects-center .subject-mini-tag {
@@ -1136,9 +1266,10 @@ html, body {
   text-align: center;
   padding-top: 12px;
   border-top: 1px solid rgba(243, 244, 246, 0.08);
+  position: relative;
+  z-index: 3;
 }
 
-/* Clean dugmad ispod kartice (samo Preskoči i Poveži se, bez srca i bez vraćanja) */
 .swipe-controls-bar {
   display: flex;
   align-items: center;
@@ -1173,6 +1304,7 @@ html, body {
 .swipe-action-pill.skip:hover {
   background: rgba(248, 113, 113, 0.26);
   transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(248, 113, 113, 0.28);
 }
 
 .swipe-action-pill.connect {
@@ -1184,7 +1316,8 @@ html, body {
 
 .swipe-action-pill.connect:hover:not(:disabled) {
   background: var(--accent-hover);
-  transform: translateY(-2px);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 12px 30px rgba(0, 229, 153, 0.45);
 }
 
 .swipe-action-pill.connect:disabled {
@@ -1221,153 +1354,10 @@ html, body {
   .swipe-deck-stage,
   .swipe-card-active {
     min-height: 56vh;
-    padding: 22px 18px;
+    padding: 22px 24px;
   }
-}
-/* ===== 1. KLIZEĆI SIVI INDIKATOR NA DONJOJ NAVIGACIJI ===== */
-.bottom-nav {
-  position: fixed;
-}
-
-.bottom-nav a {
-  position: relative;
-  z-index: 2;
-  transition: color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.bottom-nav a:hover {
-  transform: translateY(-2px);
-}
-
-.bottom-nav a:active {
-  transform: scale(0.92);
-}
-
-/* Klizeći sivi oblak iza aktivne ikonice */
-.nav-sliding-pill {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  height: calc(100% - 12px);
-  background: rgba(243, 244, 246, 0.16);
-  border: 1px solid rgba(243, 244, 246, 0.24);
-  border-radius: 16px;
-  pointer-events: none;
-  z-index: 1;
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-              width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* ===== 2. MINI PROZORI (MODALI) DA ISKOČE SA OPRUGOM ===== */
-.modal-backdrop {
-  animation: sbBackdropIn 0.2s ease-out forwards;
-}
-
-.modal-backdrop > .bubble-card,
-.all-filters-modal {
-  animation: sbModalSpring 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-@keyframes sbBackdropIn {
-  from { opacity: 0; backdrop-filter: blur(0px); }
-  to   { opacity: 1; backdrop-filter: blur(6px); }
-}
-
-@keyframes sbModalSpring {
-  0%   { opacity: 0; transform: scale(0.86) translateY(18px); }
-  70%  { opacity: 1; transform: scale(1.015) translateY(-2px); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-/* ===== 3. VAŽNA DUGMAD: SKOK + SVETLO NA HOVER + KLIK ===== */
-.btn,
-.btn-accept-match,
-.btn-filter-apply,
-.btn-profile-connect,
-.swipe-action-pill.connect,
-.btn-restore-one {
-  position: relative;
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
-              box-shadow 0.22s ease,
-              background-color 0.18s ease,
-              filter 0.18s ease;
-}
-
-.btn:hover:not(:disabled),
-.btn-accept-match:hover:not(:disabled),
-.btn-filter-apply:hover:not(:disabled),
-.btn-profile-connect:hover:not(:disabled),
-.swipe-action-pill.connect:hover:not(:disabled),
-.btn-restore-one:hover:not(:disabled) {
-  transform: translateY(-3px) scale(1.03);
-  box-shadow: 0 10px 26px rgba(0, 229, 153, 0.42), 0 0 0 2px rgba(0, 229, 153, 0.25);
-  filter: brightness(1.06);
-}
-
-.btn:active:not(:disabled),
-.btn-accept-match:active:not(:disabled),
-.btn-filter-apply:active:not(:disabled),
-.btn-profile-connect:active:not(:disabled),
-.swipe-action-pill.connect:active:not(:disabled) {
-  transform: translateY(0) scale(0.95);
-}
-
-/* Sekundarna dugmad (Resetuj, Nazad, Osveži, X) */
-.btn-filter-reset,
-.back-to-search-btn,
-.refresh-list-btn,
-.more-dots-btn,
-.btn-reject-match,
-.btn-profile-remove {
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-              border-color 0.18s ease,
-              background-color 0.18s ease,
-              box-shadow 0.18s ease;
-}
-
-.btn-filter-reset:hover,
-.back-to-search-btn:hover,
-.refresh-list-btn:hover,
-.more-dots-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 229, 153, 0.16);
-}
-
-.btn-reject-match:hover,
-.btn-profile-remove:hover {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 6px 18px rgba(248, 113, 113, 0.28);
-}
-
-/* ===== 4. KARTICE I REDOVI TABELE DA REAGUJU ŽIVO ===== */
-.bubble-card {
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 0.22s ease,
-              box-shadow 0.26s ease;
-}
-
-.stat-mini-card:hover,
-.team-member-row:hover,
-.dismissed-person-row:hover {
-  transform: translateY(-2px);
-  border-color: rgba(0, 229, 153, 0.4);
-}
-
-.explorer-table tbody tr {
-  transition: background-color 0.16s ease, transform 0.18s ease;
-}
-
-.explorer-table tbody tr:hover {
-  background: rgba(0, 229, 153, 0.08);
-}
-
-/* Popover padajući meniji (Škola, Cena) da iskoče */
-.school-popover {
-  transform-origin: top left;
-  animation: sbPopoverDrop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-@keyframes sbPopoverDrop {
-  from { opacity: 0; transform: scale(0.92) translateY(-6px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+  .card-edge-zone {
+    width: 56px;
+    min-width: 56px;
+  }
 }
