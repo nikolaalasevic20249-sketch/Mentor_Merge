@@ -236,47 +236,11 @@ function SearchApp() {
         return;
       }
 
-      const [
-        matchRez,
-        mojProfilRes,
-        profiliRes,
-        timoviRes
-      ] = await Promise.all([
-        ucitajMatchStanje(ja),
-        db.from("profil").select("predmeti").eq("id", ja.id).maybeSingle(),
-        db.from("profil").select("*").neq("id", ja.id).limit(50),
-        db.from("tim").select("*, tim_clan(status)").limit(50)
-      ]);
+      // Uklonjeni (✕ / swipe levo) se čuvaju u bazi (supabase/skriveni.sql)
+      const { data: skriveni, error: greskaSkrivenih } = await db.from("skrivena_stavka").select("stavka_id");
+      if (!greskaSkrivenih) setOdbijeniIds((skriveni || []).map((s) => s.stavka_id));
 
-      const {
-        stanje,
-        mojiZahteviLista,
-        clanstva,
-        adminTimovi: mojiTimovi,
-        jeAdminNekiTim
-      } = matchRez;
-
-      const rawMojiPredmeti = Array.isArray(mojProfilRes.data?.predmeti)
-        ? mojProfilRes.data.predmeti
-        : Array.isArray(ja.user_metadata?.predmeti)
-        ? ja.user_metadata.predmeti
-        : [];
-      const ocisceniMojiPredmeti = Array.from(
-        new Set(rawMojiPredmeti.map((p) => String(p || "").trim()).filter(Boolean))
-      );
-
-      setMojiPredmeti(ocisceniMojiPredmeti);
-      setDraftFilteri((prev) =>
-        prev.predmet && !ocisceniMojiPredmeti.includes(prev.predmet)
-          ? { ...prev, predmet: "" }
-          : prev
-      );
-      setAktivniFilteri((prev) =>
-        prev.predmet && !ocisceniMojiPredmeti.includes(prev.predmet)
-          ? { ...prev, predmet: "" }
-          : prev
-      );
-
+      const { stanje, clanstva, adminTimovi: mojiTimovi } = await ucitajMatchStanje(ja);
       setMatchStanje(stanje);
       setMojiZahtevi(mojiZahteviLista);
       setMojaClanstva(clanstva);
@@ -284,7 +248,14 @@ function SearchApp() {
       setJeAdminTima(jeAdminNekiTim);
       setKaoTim((prev) => (mojiTimovi.some((t) => t.tim_id === prev) ? prev : ""));
 
-      const praviKorisnici = (profiliRes.data || [])
+      const { data: profiliData } = await db
+        .from("profil")
+        .select("*")
+        .neq("id", ja.id)
+        .limit(300);
+
+      // Sakrij nepopunjene accountove koji nemaju ni predmete ni školu (nema crtica "—")
+      const praviKorisnici = (profiliData || [])
         .filter((p) => {
           const imaPredmete = Array.isArray(p.predmeti) && p.predmeti.length > 0;
           const imaSkolu = Boolean((p.skola || "").trim()) && (p.skola || "").trim() !== "—";
@@ -318,7 +289,12 @@ function SearchApp() {
           };
         });
 
-      const praviTimovi = (timoviRes.data || [])
+      const { data: timoviData } = await db
+        .from("tim")
+        .select("*, tim_clan(status)")
+        .limit(100);
+
+      const praviTimovi = (timoviData || [])
         .filter((t) => Boolean((t.predmet || "").trim()) || Boolean((t.skola || "").trim()))
         .map((t) => ({
           id: t.tim_id,
@@ -575,8 +551,13 @@ function SearchApp() {
     }
   }
 
+  // Uklonjeni se pamte u bazi, pa ostaju skriveni i posle osvežavanja
   function odbijOsobu(id) {
     setOdbijeniIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (!user) return;
+    db.from("skrivena_stavka")
+      .upsert({ korisnik_id: user.id, stavka_id: String(id) }, { onConflict: "korisnik_id,stavka_id", ignoreDuplicates: true })
+      .then(({ error }) => error && console.error("Uklonjeni nisu sačuvani:", error.message));
   }
 
   function vratiPojedinacnog(id) {
@@ -585,11 +566,13 @@ function SearchApp() {
       if (sledeci.length === 0) setOdbijeniModalOtvoren(false);
       return sledeci;
     });
+    if (user) db.from("skrivena_stavka").delete().eq("korisnik_id", user.id).eq("stavka_id", String(id)).then(() => {});
   }
 
   function vratiSveOdbijene() {
     setOdbijeniIds([]);
     setOdbijeniModalOtvoren(false);
+    if (user) db.from("skrivena_stavka").delete().eq("korisnik_id", user.id).then(() => {});
   }
 
   async function pridruziSeKodom(e) {
@@ -602,8 +585,19 @@ function SearchApp() {
     osveziListu(true);
   }
 
+  // ===== SWIPE KARTICE LOGIKA (bez vraćanja prethodnog) =====
+  // Kartice idu nasumičnim redom: svaka stavka dobija slučajan broj pri prvom prikazu
+  // (novi redosled pri svakom otvaranju stranice, a stabilan dok se swipe-uje)
+  const nasumicniRedosled = useRef(new Map());
   const swipeDeck = useMemo(() => {
-    return filtrirano.filter((item) => !swipedIds.includes(item.id));
+    const red = nasumicniRedosled.current;
+    return filtrirano
+      .filter((item) => !swipedIds.includes(item.id))
+      .map((item) => {
+        if (!red.has(item.id)) red.set(item.id, Math.random());
+        return item;
+      })
+      .sort((a, b) => red.get(a.id) - red.get(b.id));
   }, [filtrirano, swipedIds]);
 
   const trenutnaKartica = swipeDeck[0] || null;
@@ -639,7 +633,7 @@ function SearchApp() {
         }, 210);
       }
     },
-    [trenutnaKartica, flyDirection, matchStanje, mojaClanstva, prihvaceniIds, kaoTim, jaSamMentor]
+    [trenutnaKartica, flyDirection, matchStanje, mojaClanstva, prihvaceniIds, kaoTim, jaSamMentor, user]
   );
 
   useEffect(() => {
