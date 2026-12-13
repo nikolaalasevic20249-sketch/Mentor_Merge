@@ -41,7 +41,8 @@
 .app-poruka.greska { background: rgba(248, 113, 113, 0.12); color: #f87171; }
 .app-lista { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
 .app-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius-btn); border: 1px solid var(--border-card); background: rgba(11, 14, 89, 0.35); }
-.app-logo { width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 18px; }
+.app-logo { width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #fff; color: #0B0E59; font-weight: 800; font-size: 18px; }
+.app-logo svg { width: 24px; height: 24px; display: block; }
 .app-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .app-info span { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-btn { min-width: 0; margin: 0; padding: 8px 16px; box-shadow: none; }

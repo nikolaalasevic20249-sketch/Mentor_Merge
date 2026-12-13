@@ -393,7 +393,7 @@ function SearchApp() {
     if (!item.praviKorisnik && !item.praviTim) {
       return prihvaceniIds[item.id]
         ? { vrsta: "oznaka", tekst: item.tip === "tim" ? "✓ Član tima" : "✓ Zahtev poslat u Inbox" }
-        : { vrsta: "dugme", tekst: item.tip === "tim" ? "✓ Pridruži se" : "♥ Match", naslov: "Demo stavka (ne čuva se u bazi)" };
+        : { vrsta: "dugme", tekst: item.tip === "tim" ? "✓ Pridruži se" : "✓ Match", naslov: "Demo stavka (ne čuva se u bazi)" };
     }
 
     // Student i tim: ulazak u tim odobrava admin tima
@@ -424,7 +424,7 @@ function SearchApp() {
     if (item.praviTim && item.imaMentora) return { vrsta: "oznaka", tekst: "Tim već ima mentora", klasa: "muted" };
     return {
       vrsta: "dugme",
-      tekst: "♥ Match",
+      tekst: "✓ Match",
       naslov: "Pošalji match — dobiće obaveštenje u Inboxu i može da ga prihvati ili odbije"
     };
   }
