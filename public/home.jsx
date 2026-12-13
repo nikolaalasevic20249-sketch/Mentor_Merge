@@ -195,11 +195,12 @@ function HomeApp() {
   }
 
   // GOST
+  // GOST
   if (!user) {
     return (
       <div className="bubble-card" style={{ textAlign: "center", padding: "44px 24px" }}>
-        <span className="role-pill-badge">MentorMatch</span>
-        <h1 style={{ marginTop: "8px" }}>Dobrodošao u MentorMatch</h1>
+        <span className="role-pill-badge">MentoMerge</span>
+        <h1 style={{ marginTop: "8px" }}>Dobrodošao u MentoMerge</h1>
         <p className="subtitle" style={{ maxWidth: "460px", margin: "10px auto 22px" }}>
           Poveži se sa mentorima, pronađi kolege za učenje ili napravi svoj studijski tim.
         </p>
@@ -292,10 +293,13 @@ function HomeApp() {
 
   return (
     <div>
-      {/* GORNJI HEADER: pozdrav + profil (jedini link ka Nalogu) */}
+      {/* GORNJI HEADER: brend + uloga, pozdrav i profil */}
       <div className="home-top-bar">
         <div>
-          <span className={`role-pill-badge ${jeMentor ? "" : "student"}`}>{jeMentor ? "Mentor" : "Student"}</span>
+          <div className="brand-role-row">
+            <span className="brand-wordmark">MentoMerge</span>
+            <span className={`role-pill-badge ${jeMentor ? "" : "student"}`}>{jeMentor ? "Mentor" : "Student"}</span>
+          </div>
           <h1>Zdravo, {punoIme.split(" ")[0]}!</h1>
           <p className="home-top-sub">
             {zaOdgovor.length
