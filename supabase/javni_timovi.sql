@@ -1,6 +1,23 @@
 -- Javni timovi: ulazi se odmah. Privatni timovi: i dalje zahtev koji admin odobrava.
 -- Pokreni jednom u Supabase SQL Editoru (ista funkcija je i u predmeti_i_timovi.sql).
 
+-- U bazi je postojala i druga verzija ove funkcije (p_tim text) koja traži kolonu
+-- tim.max_clanova, a ta kolona ne postoji ("record v_tim has no field max_clanova").
+-- Briše se svaka verzija osim prave (p_tim uuid, p_kod text), da sajt uvek zove pravu.
+do $$
+declare f regprocedure;
+begin
+  for f in
+    select p.oid::regprocedure
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'zatrazi_ulazak_u_tim'
+      and p.oid::regprocedure::text <> 'zatrazi_ulazak_u_tim(uuid,text)'
+  loop
+    execute 'drop function ' || f;
+    raise notice 'Obrisana pogrešna verzija: %', f;
+  end loop;
+end $$;
+
 -- Student ulazi u tim: kodom u bilo koji tim, bez koda samo u javni tim (po id-u).
 -- Javni tim: odmah je član. Privatni tim: šalje zahtev, admin odobrava ili odbija (inbox ili Nalog).
 create or replace function public.zatrazi_ulazak_u_tim(p_tim uuid default null, p_kod text default null)

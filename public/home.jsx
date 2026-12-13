@@ -27,6 +27,11 @@ function inicijali(ime) {
     .join("") || "?";
 }
 
+// "1 član", "3 člana", "5 članova"
+function brojClanova(n) {
+  return `${n} ${n % 10 === 1 && n % 100 !== 11 ? "član" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "člana" : "članova"}`;
+}
+
 function preKoliko(datum) {
   if (!datum) return "";
   const s = Math.max(0, (Date.now() - new Date(datum).getTime()) / 1000);
@@ -502,7 +507,11 @@ function HomeApp() {
               {jeMentor ? "Još ne vodiš nijedan tim." : "Nisi u timu. Napravi ga ili uđi kodom preko profila."}
             </div>
           )}
-          {timovi.map((t) => (
+          {timovi.map((t) => {
+            // Slike samo za prave članove; oni koji čekaju odobrenje su samo broj (vidi ih admin)
+            const clanovi = t.clanovi.filter((c) => c.status === "clan");
+            const cekaju = t.clanovi.length - clanovi.length;
+            return (
             <div key={t.tim_id} className="tim-widget">
               <strong>{t.naziv}</strong>
               <span className="tim-opis">
@@ -510,18 +519,22 @@ function HomeApp() {
                   .filter(Boolean).join(" • ")}
               </span>
               <div className="tim-clanovi">
-                {t.clanovi.map((c) => (
-                  <div key={c.id} className={`profile-avatar-ring mali ${c.status === "ceka" ? "ceka" : ""}`} title={c.ime + (c.status === "ceka" ? " (čeka)" : "")}>
+                {clanovi.map((c) => (
+                  <div key={c.id} className="profile-avatar-ring mali" title={c.ime}>
                     {c.avatar ? <img src={c.avatar} alt="" /> : inicijali(c.ime)}
                   </div>
                 ))}
-                <span className="tim-opis">{t.clanovi.filter((c) => c.status !== "ceka").length} članova</span>
+                <span className="tim-opis">
+                  {brojClanova(clanovi.length)}
+                  {t.jaSamAdmin && cekaju > 0 && ` • ${cekaju} čeka odobrenje`}
+                </span>
               </div>
               {t.razgovor_id && t.mojStatus !== "ceka" && (
                 <a href={`inbox.html?razgovor=${t.razgovor_id}`} className="inline-link-accent">Grupni razgovor →</a>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* MATCHEVI */}
