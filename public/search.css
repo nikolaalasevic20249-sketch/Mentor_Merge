@@ -56,22 +56,31 @@
   transform: scale(1.02);
 }
 
-/* Search bar & Filter traka */
+/* Search bar & Filter traka (List režim) */
 .search-controls-card {
   padding: 18px 20px;
   margin-bottom: 16px;
+}
+
+/* Kompaktnija filter traka prilagođena širini Swipe kartice (60% ekrana) */
+.search-controls-card.swipe-adapted {
+  max-width: 720px;
+  margin: 0 auto 14px;
+  padding: 14px 16px;
+  background: rgba(20, 26, 40, 0.92);
+  border-color: rgba(0, 229, 153, 0.26);
 }
 
 .search-bar-row {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .search-bar-row .search-input {
   flex: 1;
-  min-width: 220px;
+  min-width: 200px;
   margin-bottom: 0;
 }
 
@@ -81,7 +90,6 @@
   text-transform: uppercase;
 }
 
-/* Red sa dropdown filterima + tri tačke + Primeni/Resetuj */
 .filter-toolbar {
   display: flex;
   align-items: center;
@@ -211,7 +219,6 @@
   font-weight: 800;
 }
 
-/* Tri tačke (•••) dugme + Primeni / Resetuj akcije */
 .more-dots-btn {
   width: 38px;
   height: 38px;
@@ -482,15 +489,20 @@
   color: #0B0E59;
 }
 
-/* Status, Refresh dugme & Sort traka iznad tabele */
+/* Status, Refresh dugme & Sort traka iznad tabele / kartice */
 .explorer-meta-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   padding: 0 4px;
+}
+
+.explorer-meta-bar.swipe-adapted {
+  max-width: 720px;
+  margin: 0 auto 12px;
 }
 
 .results-count-label {
@@ -646,6 +658,20 @@
   gap: 12px;
 }
 
+.profile-link-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  transition: color 0.15s;
+}
+
+.profile-link-inline:hover strong {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .explorer-avatar {
   width: 40px;
   height: 40px;
@@ -735,7 +761,7 @@
   color: #CBD5E1;
 }
 
-/* Dugmad za Prihvati / Odbij u svakom redu */
+/* Dugmad za Povezivanje / Odbij u svakom redu */
 .decision-actions {
   display: inline-flex;
   align-items: center;
@@ -801,7 +827,6 @@
   white-space: nowrap;
 }
 
-/* Match stanja: link ka razgovoru, neaktivna oznaka, dugme dok baza odgovara */
 .pending-request-badge.badge-link {
   text-decoration: none;
   cursor: pointer;
@@ -834,40 +859,316 @@
   color: #CBD5E1;
 }
 
-/* SLIDE PLACEHOLDER KARTICA */
-.slide-placeholder-card {
-  min-height: 54vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 48px 24px;
-}
-
-.slide-placeholder-icon {
-  width: 76px;
-  height: 76px;
-  border-radius: 22px;
-  background: var(--accent-soft);
-  border: 1.5px solid rgba(0, 229, 153, 0.35);
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 18px;
-}
-
-.slide-placeholder-icon svg {
-  width: 36px;
-  height: 36px;
-}
-
 .empty-explorer-msg {
   padding: 36px 16px;
   text-align: center;
   color: #CBD5E1;
   font-weight: 700;
+}
+
+/* ===== CLEAN SWIPE KARTICA (60% EKRANA, BEZ SRCA, BEZ REWIND-A) ===== */
+.swipe-arena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 32px;
+  user-select: none;
+}
+
+.swipe-deck-stage {
+  position: relative;
+  width: min(92vw, 720px);
+  min-height: 60vh;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.swipe-card-underlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  background: rgba(21, 27, 38, 0.65);
+  border: 1.5px solid rgba(243, 244, 246, 0.1);
+  transform: scale(0.95) translateY(16px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.swipe-card-active {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: 60vh;
+  margin-bottom: 0;
+  padding: 30px 32px 26px;
+  border-radius: 26px;
+  background: linear-gradient(165deg, #161E31 0%, #0E1324 100%);
+  border: 1.5px solid rgba(0, 229, 153, 0.32);
+  box-shadow: 0 26px 56px rgba(3, 6, 30, 0.72);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  touch-action: pan-y;
+  cursor: grab;
+  will-change: transform;
+}
+
+.swipe-card-active:active {
+  cursor: grabbing;
+}
+
+/* Clean pečati pri prevlačenju */
+.swipe-stamp {
+  position: absolute;
+  top: 28px;
+  padding: 7px 16px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.swipe-stamp.connect {
+  left: 26px;
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  background: rgba(0, 229, 153, 0.14);
+  transform: rotate(-8deg);
+}
+
+.swipe-stamp.skip {
+  right: 26px;
+  border: 2px solid #f87171;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.14);
+  transform: rotate(8deg);
+}
+
+.swipe-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.swipe-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: var(--accent-soft);
+  border: 1px solid rgba(0, 229, 153, 0.4);
+  color: var(--accent);
+}
+
+.swipe-role-badge.student {
+  background: rgba(96, 165, 250, 0.14);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #60A5FA;
+}
+
+.swipe-role-badge.tim {
+  background: rgba(255, 138, 43, 0.14);
+  border-color: rgba(255, 138, 43, 0.4);
+  color: #FF8A2B;
+}
+
+.swipe-price-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(11, 14, 89, 0.65);
+  border: 1px solid rgba(0, 229, 153, 0.35);
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+/* Sredina kartice: klikabilna profilna slika i ime ka celom profilu */
+.swipe-hero-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin: 10px 0 20px;
+}
+
+.swipe-profile-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  group: true;
+  transition: transform 0.18s var(--spring);
+}
+
+.swipe-profile-link:hover {
+  transform: translateY(-2px);
+}
+
+.swipe-profile-link:hover h2 {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.swipe-big-avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 2.5px solid var(--accent);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 800;
+  margin-bottom: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 229, 153, 0.2);
+}
+
+.swipe-big-avatar.tim {
+  background: rgba(255, 138, 43, 0.14);
+  border-color: #FF8A2B;
+  color: #FF8A2B;
+}
+
+.swipe-big-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.swipe-hero-center h2 {
+  margin: 0 0 4px;
+  font-size: 27px;
+  color: #F9FAFB;
+  transition: color 0.15s;
+}
+
+.swipe-open-profile-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.swipe-school-line {
+  font-size: 15px;
+  font-weight: 700;
+  color: #CBD5E1;
+}
+
+.swipe-bio-box {
+  padding: 15px 18px;
+  border-radius: 16px;
+  background: rgba(11, 14, 89, 0.38);
+  border: 1px solid rgba(243, 244, 246, 0.1);
+  color: #E2E8F0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.swipe-subjects-center {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.swipe-subjects-center .subject-mini-tag {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+.swipe-status-footer {
+  text-align: center;
+  padding-top: 12px;
+  border-top: 1px solid rgba(243, 244, 246, 0.08);
+}
+
+/* Clean dugmad ispod kartice (samo Preskoči i Poveži se, bez srca i bez vraćanja) */
+.swipe-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 20px;
+  width: min(92vw, 720px);
+}
+
+.swipe-action-pill {
+  flex: 1;
+  max-width: 240px;
+  height: 52px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  transition: transform 0.2s var(--spring), background 0.2s, box-shadow 0.2s;
+}
+
+.swipe-action-pill.skip {
+  border: 1.5px solid rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+}
+
+.swipe-action-pill.skip:hover {
+  background: rgba(248, 113, 113, 0.26);
+  transform: translateY(-2px);
+}
+
+.swipe-action-pill.connect {
+  border: none;
+  background: var(--accent);
+  color: #0B0E59;
+  box-shadow: 0 10px 26px rgba(0, 229, 153, 0.3);
+}
+
+.swipe-action-pill.connect:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-2px);
+}
+
+.swipe-action-pill.connect:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.swipe-kbd-hint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+
+.swipe-empty-card {
+  width: min(92vw, 720px);
+  min-height: 45vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 24px;
 }
 
 @media (max-width: 640px) {
@@ -877,5 +1178,10 @@
   .filter-actions-group {
     width: 100%;
     justify-content: flex-end;
+  }
+  .swipe-deck-stage,
+  .swipe-card-active {
+    min-height: 56vh;
+    padding: 22px 18px;
   }
 }

@@ -28,7 +28,7 @@ function normalizujTekst(str) {
     .replace(/đ/g, "dj");
 }
 
-// SVI_PREDMETI, SVE_SKOLE i PREDLOZENE_CENE dolaze iz opcije.js (iste liste kao u signup formi)
+// SVI_PREDMETI, SVE_SKOLE i PREDLOZENE_CENE dolaze iz opcije.js
 
 const DEMO_STAVKE = [
   {
@@ -39,7 +39,7 @@ const DEMO_STAVKE = [
     predmeti: ["Matematika 1", "Analiza"],
     naplata: 1800,
     skola: "PMF Beograd",
-    detalji: "6 god. iskustva",
+    detalji: "6 god. iskustva • Priprema kolokvijuma i ispita",
     slobodan: true
   },
   {
@@ -50,7 +50,7 @@ const DEMO_STAVKE = [
     predmeti: ["Programiranje 1", "React & Web", "Baze podataka"],
     naplata: 1500,
     skola: "ETF Beograd",
-    detalji: "Full-Stack Dev",
+    detalji: "Full-Stack Dev • Praktični zadaci i projekti",
     slobodan: true
   },
   {
@@ -86,10 +86,6 @@ const DEMO_STAVKE = [
   }
 ];
 
-// Stanje match-eva i timova za prijavljenog korisnika (supabase/match_obostrano.sql)
-//   stanje: ključ -> { status: "ceka" | "prihvacen" | "odbijen", jaPoslao }
-//           mentor gleda:  ključ = id studenta ili id tima
-//           student gleda: ključ = "idMentora|idTima" (u ime tima) ili "idMentora|ja" (lično)
 async function ucitajMatchStanje(ja) {
   const jaSamMentor = (ja.user_metadata?.uloga || "").toLowerCase() === "mentor";
   const [zahtevi, parovi, clanstva, timovi] = await Promise.all([
@@ -153,14 +149,20 @@ function SearchApp() {
   const [stavke, setStavke] = useState(DEMO_STAVKE);
   const [ucitavaSe, setUcitavaSe] = useState(false);
   const [odbijeniIds, setOdbijeniIds] = useState([]);
-  const [prihvaceniIds, setPrihvaceniIds] = useState({}); // samo za demo stavke
+  const [prihvaceniIds, setPrihvaceniIds] = useState({});
 
-  // Pravo stanje iz baze (vidi ucitajMatchStanje)
   const [matchStanje, setMatchStanje] = useState({});
-  const [mojaClanstva, setMojaClanstva] = useState({}); // tim_id -> "clan" | "ceka"
-  const [adminTimovi, setAdminTimovi] = useState([]);   // moji timovi bez mentora (za "šalji kao tim")
-  const [kaoTim, setKaoTim] = useState("");             // "" = lično, inače id tima
-  const [radiNa, setRadiNa] = useState(null);           // id stavke dok baza odgovara
+  const [mojaClanstva, setMojaClanstva] = useState({});
+  const [adminTimovi, setAdminTimovi] = useState([]);
+  const [kaoTim, setKaoTim] = useState("");
+  const [radiNa, setRadiNa] = useState(null);
+
+  // Swipe state (bez vraćanja prethodnog)
+  const [swipedIds, setSwipedIds] = useState([]);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [flyDirection, setFlyDirection] = useState(null); // "left" | "right" | null
+  const dragStartRef = useRef(null);
 
   useEffect(() => {
     function zatvoriNaKlikVan(e) {
@@ -175,7 +177,6 @@ function SearchApp() {
     return () => document.removeEventListener("mousedown", zatvoriNaKlikVan);
   }, []);
 
-  // Osvežavanje liste iz Supabase tabela "profil" i "tim"
   const osveziListu = useCallback(async () => {
     setUcitavaSe(true);
     try {
@@ -187,71 +188,75 @@ function SearchApp() {
         return;
       }
 
-      // 0. Moji match-evi, zahtevi i timovi (da dugmad pokažu pravo stanje i posle osvežavanja)
       const { stanje, clanstva, adminTimovi: mojiTimovi } = await ucitajMatchStanje(ja);
       setMatchStanje(stanje);
       setMojaClanstva(clanstva);
       setAdminTimovi(mojiTimovi);
       setKaoTim((prev) => (mojiTimovi.some((t) => t.tim_id === prev) ? prev : ""));
 
-      // 1. Povuci sve profile iz tabele "profil" (osim trenutnog korisnika)
-      //    skola, predmeti i cena_po_satu se popunjavaju u signup formi (supabase/predmeti_i_timovi.sql)
       const { data: profiliData } = await db
         .from("profil")
         .select("*")
         .neq("id", ja.id)
         .limit(50);
 
-      const praviKorisnici = (profiliData || []).map((p) => {
-        const jeM = (p.uloga || "").toLowerCase() === "mentor";
-        let kratakOpis = jeM ? "Mentor" : "Student";
-        if (p.opis) {
-          try {
-            const arr = JSON.parse(p.opis);
-            if (Array.isArray(arr) && arr[0]) {
-              kratakOpis = arr[0].slice(0, 45) + (arr[0].length > 45 ? "..." : "");
+      // Sakrij nepopunjene accountove koji nemaju ni predmete ni školu (nema crtica "—")
+      const praviKorisnici = (profiliData || [])
+        .filter((p) => {
+          const imaPredmete = Array.isArray(p.predmeti) && p.predmeti.length > 0;
+          const imaSkolu = Boolean((p.skola || "").trim()) && (p.skola || "").trim() !== "—";
+          return imaPredmete || imaSkolu;
+        })
+        .map((p) => {
+          const jeM = (p.uloga || "").toLowerCase() === "mentor";
+          let kratakOpis = jeM ? "Mentor" : "Student";
+          if (p.opis) {
+            try {
+              const arr = JSON.parse(p.opis);
+              if (Array.isArray(arr) && arr[0]) {
+                kratakOpis = arr[0].slice(0, 80) + (arr[0].length > 80 ? "..." : "");
+              }
+            } catch {
+              kratakOpis = p.opis.slice(0, 80);
             }
-          } catch {
-            kratakOpis = p.opis.slice(0, 45);
           }
-        }
 
-        return {
-          id: p.id,
-          praviKorisnik: true,
-          tip: jeM ? "mentor" : "student",
-          ime: p.ime || "Korisnik",
-          avatar_url: p.avatar_url || "",
-          predmeti: Array.isArray(p.predmeti) ? p.predmeti : [],
-          naplata: jeM && typeof p.cena_po_satu === "number" ? p.cena_po_satu : null,
-          skola: p.skola || "—",
-          detalji: kratakOpis,
-          slobodan: p.slobodan_odmah !== false
-        };
-      });
+          return {
+            id: p.id,
+            praviKorisnik: true,
+            tip: jeM ? "mentor" : "student",
+            ime: p.ime || "Korisnik",
+            avatar_url: p.avatar_url || "",
+            predmeti: Array.isArray(p.predmeti) ? p.predmeti : [],
+            naplata: jeM && typeof p.cena_po_satu === "number" ? p.cena_po_satu : null,
+            skola: (p.skola || "").trim(),
+            detalji: kratakOpis,
+            slobodan: p.slobodan_odmah !== false
+          };
+        });
 
-      // 2. Povuci sve timove iz tabele "tim"
       const { data: timoviData } = await db
         .from("tim")
         .select("*, tim_clan(status)")
         .limit(50);
 
-      const praviTimovi = (timoviData || []).map((t) => ({
-        id: t.tim_id,
-        praviTim: true,
-        tip: "tim",
-        ime: t.naziv,
-        avatar_url: "",
-        predmeti: t.predmet ? [t.predmet] : [],
-        vidljivost: t.vidljivost || "Public",
-        kod: t.kod_tima || "",
-        imaMentora: !!t.mentor_id,
-        razgovorId: t.razgovor_id || null, // grupni razgovor nastaje kad tim dobije mentora
-        skola: t.skola || "—",
-        // tim_clan sadrži i admina; zahtevi koji čekaju se ne broje
-        detalji: `${(t.tim_clan || []).filter((c) => c.status === "clan").length} / ${t.max_clanova || 4} člana`,
-        slobodan: true
-      }));
+      const praviTimovi = (timoviData || [])
+        .filter((t) => Boolean((t.predmet || "").trim()) || Boolean((t.skola || "").trim()))
+        .map((t) => ({
+          id: t.tim_id,
+          praviTim: true,
+          tip: "tim",
+          ime: t.naziv,
+          avatar_url: "",
+          predmeti: t.predmet ? [t.predmet] : [],
+          vidljivost: t.vidljivost || "Public",
+          kod: t.kod_tima || "",
+          imaMentora: !!t.mentor_id,
+          razgovorId: t.razgovor_id || null,
+          skola: (t.skola || "").trim(),
+          detalji: `${(t.tim_clan || []).filter((c) => c.status === "clan").length} / ${t.max_clanova || 4} člana`,
+          slobodan: true
+        }));
 
       setStavke([...praviKorisnici, ...praviTimovi, ...DEMO_STAVKE]);
     } catch (err) {
@@ -380,23 +385,32 @@ function SearchApp() {
 
   const jaSamMentor = (user?.user_metadata?.uloga || "").toLowerCase() === "mentor";
 
-  // Gde vodi "Razgovor" posle prihvaćenog match-a: 1 na 1 sa osobom, ili grupni razgovor tima
+  // Link ka stranici celog profila (novi page koji će se raditi)
+  function profilUrl(item) {
+    if (item.tip === "tim") {
+      return `profile.html?tim=${encodeURIComponent(item.id)}`;
+    }
+    return `profile.html?id=${encodeURIComponent(item.id)}`;
+  }
+
   function razgovorLink(item, razgovorId) {
     if (razgovorId) return `inbox.html?razgovor=${encodeURIComponent(razgovorId)}`;
     if (item.praviTim || (!jaSamMentor && kaoTim)) return "inbox.html";
     return `inbox.html?sa=${encodeURIComponent(item.id)}`;
   }
 
-  // Šta piše u koloni "Povezivanje": oznaka, link ka razgovoru, dugme ili ništa (null)
+  // Vraćeno originalno "Poveži se" / "Pridruži se" (bez srca i bez reči "Match")
   function stanjeZa(item) {
-    // Demo stavke rade samo lokalno, ne idu u bazu
     if (!item.praviKorisnik && !item.praviTim) {
       return prihvaceniIds[item.id]
         ? { vrsta: "oznaka", tekst: item.tip === "tim" ? "✓ Član tima" : "✓ Zahtev poslat u Inbox" }
-        : { vrsta: "dugme", tekst: item.tip === "tim" ? "✓ Pridruži se" : "♥ Match", naslov: "Demo stavka (ne čuva se u bazi)" };
+        : {
+            vrsta: "dugme",
+            tekst: item.tip === "tim" ? "✓ Pridruži se" : "✓ Poveži se",
+            naslov: "Demo stavka (ne čuva se u bazi)"
+          };
     }
 
-    // Student i tim: ulazak u tim odobrava admin tima
     if (item.praviTim && !jaSamMentor) {
       const clanstvo = mojaClanstva[item.id];
       if (clanstvo === "clan") {
@@ -409,28 +423,26 @@ function SearchApp() {
       return { vrsta: "dugme", tekst: "✓ Pridruži se", naslov: "Pošalji zahtev adminu tima" };
     }
 
-    // Match postoji samo između mentora i studenta (ili tima)
     if ((item.tip === "mentor") === jaSamMentor) return null;
 
     const s = matchStanje[jaSamMentor ? item.id : `${item.id}|${kaoTim || "ja"}`];
     if (s?.status === "prihvacen") {
-      return { vrsta: "link", tekst: "✓ Match • Razgovor", href: razgovorLink(item, item.razgovorId) };
+      return { vrsta: "link", tekst: "✓ Povezani • Razgovor", href: razgovorLink(item, item.razgovorId) };
     }
-    if (s?.status === "odbijen") return { vrsta: "oznaka", tekst: "Match odbijen", klasa: "muted" };
-    if (s?.status === "ceka" && s.jaPoslao) return { vrsta: "oznaka", tekst: "⏳ Match poslat • čeka odgovor" };
+    if (s?.status === "odbijen") return { vrsta: "oznaka", tekst: "Zahtev odbijen", klasa: "muted" };
+    if (s?.status === "ceka" && s.jaPoslao) return { vrsta: "oznaka", tekst: "⏳ Zahtev poslat • čeka odgovor" };
     if (s?.status === "ceka") {
-      return { vrsta: "dugme", tekst: "✓ Prihvati match", naslov: "Već ti je poslao/la match — prihvati i otvori razgovor" };
+      return { vrsta: "dugme", tekst: "✓ Prihvati zahtev", naslov: "Već ti je poslao/la zahtev — prihvati i otvori razgovor" };
     }
     if (item.praviTim && item.imaMentora) return { vrsta: "oznaka", tekst: "Tim već ima mentora", klasa: "muted" };
     return {
       vrsta: "dugme",
-      tekst: "♥ Match",
-      naslov: "Pošalji match — dobiće obaveštenje u Inboxu i može da ga prihvati ili odbije"
+      tekst: "✓ Poveži se",
+      naslov: "Pošalji zahtev za saradnju — dobiće obaveštenje u Inboxu"
     };
   }
 
   async function prihvatiOsobu(item) {
-    // Demo stavke: samo lokalni prikaz
     if (!item.praviKorisnik && !item.praviTim) {
       setPrihvaceniIds((prev) => ({ ...prev, [item.id]: true }));
       return;
@@ -439,7 +451,6 @@ function SearchApp() {
 
     setRadiNa(item.id);
     try {
-      // Student -> tim: zahtev za ulazak (admin tima odobrava u inboxu)
       if (item.praviTim && !jaSamMentor) {
         const { error } = await db.rpc("zatrazi_ulazak_u_tim", { p_tim: item.id });
         if (error) return alert(error.message);
@@ -447,22 +458,20 @@ function SearchApp() {
         return;
       }
 
-      // Match (supabase/match_obostrano.sql): primalac dobija obaveštenje i bira Prihvati / Odbij.
-      // Ako je druga strana već poslala match, ovo ga odmah prihvata i otvara razgovor.
       const parametri = item.praviTim
-        ? { p_tim: item.id }                              // mentor -> tim
+        ? { p_tim: item.id }
         : jaSamMentor
-        ? { p_osoba: item.id }                            // mentor -> student
-        : { p_osoba: item.id, p_tim: kaoTim || null };    // student (lično ili u ime svog tima) -> mentor
+        ? { p_osoba: item.id }
+        : { p_osoba: item.id, p_tim: kaoTim || null };
       const { data, error } = await db.rpc("posalji_match", parametri);
       if (error) return alert(error.message);
 
       if (data?.status === "prihvacen") {
-        if (confirm(`Match sa "${item.ime}" je prihvaćen i razgovor je otvoren. Otvoriti Razgovore?`)) {
+        if (confirm(`Povezivanje sa "${item.ime}" je prihvaćeno i razgovor je otvoren. Otvoriti Razgovore?`)) {
           location.href = razgovorLink(item, data.razgovor_id);
         }
       } else {
-        alert(`Match je poslat: ${item.ime} dobija obaveštenje u Inboxu i može da ga prihvati ili odbije.`);
+        alert(`Zahtev je poslat: ${item.ime} dobija obaveštenje u Inboxu i može da ga prihvati ili odbije.`);
       }
     } finally {
       setRadiNa(null);
@@ -471,7 +480,7 @@ function SearchApp() {
   }
 
   function odbijOsobu(id) {
-    setOdbijeniIds((prev) => [...prev, id]);
+    setOdbijeniIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   }
 
   function vratiPojedinacnog(id) {
@@ -487,7 +496,6 @@ function SearchApp() {
     setOdbijeniModalOtvoren(false);
   }
 
-  // Ulazak u tim kodom od 5 znakova (supabase/predmeti_i_timovi.sql -> zatrazi_ulazak_u_tim)
   async function pridruziSeKodom(e) {
     e.preventDefault();
     const kod = privatniKod.trim().toUpperCase();
@@ -497,6 +505,82 @@ function SearchApp() {
     alert(`Zahtev za ulazak u tim sa kodom ${kod} je poslat. Admin tima treba da ga odobri.`);
     setPrivatniKod("");
     osveziListu();
+  }
+
+  // ===== SWIPE KARTICE LOGIKA (bez vraćanja prethodnog) =====
+  const swipeDeck = useMemo(() => {
+    return filtrirano.filter((item) => !swipedIds.includes(item.id));
+  }, [filtrirano, swipedIds]);
+
+  const trenutnaKartica = swipeDeck[0] || null;
+  const sledecaKartica = swipeDeck[1] || null;
+
+  const pokreniSwipe = useCallback(
+    async (smer) => {
+      if (!trenutnaKartica || flyDirection) return;
+      const item = trenutnaKartica;
+      const st = stanjeZa(item);
+
+      setFlyDirection(smer);
+      setTimeout(async () => {
+        setFlyDirection(null);
+        setDragOffset({ x: 0, y: 0 });
+        setSwipedIds((prev) => [...prev, item.id]);
+
+        if (smer === "left") {
+          odbijOsobu(item.id);
+        } else if (smer === "right" && st?.vrsta === "dugme") {
+          await prihvatiOsobu(item);
+        }
+      }, 210);
+    },
+    [trenutnaKartica, flyDirection, matchStanje, mojaClanstva, prihvaceniIds, kaoTim, jaSamMentor]
+  );
+
+  // Tastatura: Leva strelica = Preskoči, Desna strelica = Poveži se
+  useEffect(() => {
+    if (viewMode !== "slide" || !user) return;
+    function naTaster(e) {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        pokreniSwipe("left");
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        pokreniSwipe("right");
+      }
+    }
+    window.addEventListener("keydown", naTaster);
+    return () => window.removeEventListener("keydown", naTaster);
+  }, [viewMode, user, pokreniSwipe]);
+
+  function onPointerDownCard(e) {
+    if (e.target.closest("button, a")) return;
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    setIsDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+
+  function onPointerMoveCard(e) {
+    if (!isDragging || !dragStartRef.current) return;
+    setDragOffset({
+      x: e.clientX - dragStartRef.current.x,
+      y: (e.clientY - dragStartRef.current.y) * 0.25
+    });
+  }
+
+  function onPointerUpCard() {
+    if (!isDragging) return;
+    setIsDragging(false);
+    dragStartRef.current = null;
+
+    if (dragOffset.x > 110) {
+      pokreniSwipe("right");
+    } else if (dragOffset.x < -110) {
+      pokreniSwipe("left");
+    } else {
+      setDragOffset({ x: 0, y: 0 });
+    }
   }
 
   const brojAktivnihFiltera = [
@@ -511,6 +595,33 @@ function SearchApp() {
     aktivniFilteri.ciljanaCena !== "" && !isNaN(Number(aktivniFilteri.ciljanaCena))
       ? Number(aktivniFilteri.ciljanaCena)
       : null;
+
+  const activeSwipeStyle = useMemo(() => {
+    if (flyDirection === "right") {
+      return {
+        transform: "translateX(130%) rotate(15deg)",
+        opacity: 0,
+        transition: "transform 0.22s ease-out, opacity 0.22s ease-out"
+      };
+    }
+    if (flyDirection === "left") {
+      return {
+        transform: "translateX(-130%) rotate(-15deg)",
+        opacity: 0,
+        transition: "transform 0.22s ease-out, opacity 0.22s ease-out"
+      };
+    }
+    const rot = dragOffset.x * 0.035;
+    return {
+      transform: `translate(${dragOffset.x}px, ${dragOffset.y}px) rotate(${rot}deg)`,
+      transition: isDragging ? "none" : "transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)"
+    };
+  }, [flyDirection, dragOffset, isDragging]);
+
+  const connectStampOpacity =
+    flyDirection === "right" ? 1 : Math.min(1, Math.max(0, (dragOffset.x - 30) / 85));
+  const skipStampOpacity =
+    flyDirection === "left" ? 1 : Math.min(1, Math.max(0, (-dragOffset.x - 30) / 85));
 
   return (
     <div>
@@ -541,8 +652,8 @@ function SearchApp() {
               type="button"
               className={`view-switch-btn ${viewMode === "slide" ? "active" : ""}`}
               onClick={() => setViewMode("slide")}
-              title="Slide prikaz"
-              aria-label="Slide prikaz"
+              title="Kartice (Swipe prikaz)"
+              aria-label="Swipe prikaz"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9.5 3.5L12 6l2.5-2.5" />
@@ -562,10 +673,10 @@ function SearchApp() {
         </div>
       )}
 
-      {/* ULOGOVAN KORISNIK — LIST (FILE EXPLORER DETAILS MODE) */}
-      {user && viewMode === "list" && (
+      {/* PRETRAGA & FILTER BAR (u Swipe režimu prilagođen širini kartice) */}
+      {user && (
         <>
-          <div className="bubble-card search-controls-card">
+          <div className={`bubble-card search-controls-card ${viewMode === "slide" ? "swipe-adapted" : ""}`}>
             <div className="search-bar-row">
               <input
                 type="search"
@@ -593,7 +704,6 @@ function SearchApp() {
               )}
             </div>
 
-            {/* Dropdown filteri + ••• + Primeni & Resetuj */}
             <div className="filter-toolbar">
               <div className="filter-dropdowns-group">
                 <select
@@ -614,7 +724,7 @@ function SearchApp() {
                   onChange={(e) => setDraftFilteri({ ...draftFilteri, predmet: e.target.value })}
                   aria-label="Predmet ili lekcija"
                 >
-                  <option value="">Predmet / Lekcija: Svi</option>
+                  <option value="">Predmet: Svi</option>
                   {SVI_PREDMETI.map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
@@ -630,7 +740,7 @@ function SearchApp() {
                       setCenaDropdownOtvoren(false);
                     }}
                   >
-                    <span>{draftFilteri.skola ? `Škola: ${draftFilteri.skola}` : "Škola / Fakultet: Sve"}</span>
+                    <span>{draftFilteri.skola ? `Škola: ${draftFilteri.skola}` : "Škola: Sve"}</span>
                     <span>▾</span>
                   </button>
 
@@ -690,7 +800,7 @@ function SearchApp() {
                   >
                     <span>
                       {draftFilteri.ciljanaCena !== ""
-                        ? `Najbliže: ${draftFilteri.ciljanaCena} RSD/h`
+                        ? `Cena: ~${draftFilteri.ciljanaCena}`
                         : "Cena: Sve"}
                     </span>
                     <span>▾</span>
@@ -758,7 +868,7 @@ function SearchApp() {
 
               <div className="filter-actions-group">
                 <button type="button" className="btn-filter-apply" onClick={primeniFiltere}>
-                  Primeni filtere
+                  Primeni
                 </button>
                 <button type="button" className="btn-filter-reset" onClick={resetujFiltere}>
                   Resetuj
@@ -767,26 +877,28 @@ function SearchApp() {
             </div>
           </div>
 
-          {/* Status traka + Refresh liste dugme + Sortiranje + Prozor za uklonjene */}
-          <div className="explorer-meta-bar">
+          {/* Status traka + Refresh + Uklonjeni */}
+          <div className={`explorer-meta-bar ${viewMode === "slide" ? "swipe-adapted" : ""}`}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <button
                 type="button"
                 className={`refresh-list-btn ${ucitavaSe ? "spinning" : ""}`}
                 onClick={osveziListu}
                 disabled={ucitavaSe}
-                title="Osveži samo listu bez ponovnog učitavanja stranice"
+                title="Osveži podatke"
               >
                 <svg viewBox="0 0 24 24">
                   <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                   <polyline points="21 3 21 9 15 9" />
                 </svg>
-                <span>{ucitavaSe ? "Osvežavanje..." : "Osveži listu"}</span>
+                <span>{ucitavaSe ? "Osvežavanje..." : "Osveži"}</span>
               </button>
 
               <span className="results-count-label">
-                Prikazano: {filtrirano.length} rezultata
-                {brojAktivnihFiltera > 0 ? ` (${brojAktivnihFiltera} aktivna filtera)` : ""}
+                {viewMode === "list"
+                  ? `Prikazano: ${filtrirano.length} rezultata`
+                  : `Preostalo: ${swipeDeck.length} kartica`}
+                {brojAktivnihFiltera > 0 ? ` (${brojAktivnihFiltera} filtera)` : ""}
               </span>
 
               {odbijeniIds.length > 0 && (
@@ -799,10 +911,9 @@ function SearchApp() {
                 </button>
               )}
 
-              {/* Admin tima bez mentora može da šalje match mentoru u ime tima */}
               {!jaSamMentor && adminTimovi.length > 0 && (
                 <label className="match-kao-wrap">
-                  <span>Match mentoru šaljem kao:</span>
+                  <span>Šaljem kao:</span>
                   <select
                     className={`filter-select ${kaoTim ? "has-value" : ""}`}
                     value={kaoTim}
@@ -817,83 +928,87 @@ function SearchApp() {
               )}
             </div>
 
-            <div className="sort-inline-wrap">
-              <span>Sortiraj:</span>
-              <select
-                className="filter-select"
-                value={`${sortPolje}-${sortSmer}`}
-                onChange={(e) => {
-                  const [p, s] = e.target.value.split("-");
-                  setSortPolje(p);
-                  setSortSmer(s);
-                }}
-              >
-                {aktivnaCiljanaCena !== null && (
-                  <option value="najbliza_cena-asc">
-                    Najbliže ceni ({aktivnaCiljanaCena} RSD/h)
-                  </option>
-                )}
-                <option value="ime-asc">Ime (A → Š)</option>
-                <option value="ime-desc">Ime (Š → A)</option>
-                <option value="naplata-asc">Cena (Najniža prvo)</option>
-                <option value="naplata-desc">Cena (Najviša prvo)</option>
-                <option value="skola-asc">Škola / Fakultet (A → Š)</option>
-                <option value="predmet-asc">Predmet (A → Š)</option>
-              </select>
-            </div>
+            {viewMode === "list" && (
+              <div className="sort-inline-wrap">
+                <span>Sortiraj:</span>
+                <select
+                  className="filter-select"
+                  value={`${sortPolje}-${sortSmer}`}
+                  onChange={(e) => {
+                    const [p, s] = e.target.value.split("-");
+                    setSortPolje(p);
+                    setSortSmer(s);
+                  }}
+                >
+                  {aktivnaCiljanaCena !== null && (
+                    <option value="najbliza_cena-asc">
+                      Najbliže ceni ({aktivnaCiljanaCena} RSD/h)
+                    </option>
+                  )}
+                  <option value="ime-asc">Ime (A → Š)</option>
+                  <option value="ime-desc">Ime (Š → A)</option>
+                  <option value="naplata-asc">Cena (Najniža prvo)</option>
+                  <option value="naplata-desc">Cena (Najviša prvo)</option>
+                  <option value="skola-asc">Škola / Fakultet (A → Š)</option>
+                  <option value="predmet-asc">Predmet (A → Š)</option>
+                </select>
+              </div>
+            )}
           </div>
+        </>
+      )}
 
-          {/* FILE EXPLORER DETAILS MODE TABELA */}
-          <div className="explorer-wrapper">
-            <table className="explorer-table">
-              <thead>
+      {/* REŽIM 1: LIST (bez srca i bez praznih naloga sa crticama) */}
+      {user && viewMode === "list" && (
+        <div className="explorer-wrapper">
+          <table className="explorer-table">
+            <thead>
+              <tr>
+                <th className={sortPolje === "ime" ? "sorted-col" : ""} onClick={() => promeniSort("ime")}>
+                  Ime / Naziv {sortPolje === "ime" ? (sortSmer === "asc" ? "▲" : "▼") : ""}
+                </th>
+                <th className={sortPolje === "predmet" ? "sorted-col" : ""} onClick={() => promeniSort("predmet")}>
+                  Predmeti / Lekcije {sortPolje === "predmet" ? (sortSmer === "asc" ? "▲" : "▼") : ""}
+                </th>
+                <th
+                  className={sortPolje === "naplata" || sortPolje === "najbliza_cena" ? "sorted-col" : ""}
+                  onClick={() => promeniSort("naplata")}
+                >
+                  Prosečna naplata / Status{" "}
+                  {sortPolje === "najbliza_cena"
+                    ? "★ Najbliže"
+                    : sortPolje === "naplata"
+                    ? sortSmer === "asc" ? "▲" : "▼"
+                    : ""}
+                </th>
+                <th className={sortPolje === "skola" ? "sorted-col" : ""} onClick={() => promeniSort("skola")}>
+                  Škola / Fakultet {sortPolje === "skola" ? (sortSmer === "asc" ? "▲" : "▼") : ""}
+                </th>
+                <th>Povezivanje</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!ucitavaSe && filtrirano.length === 0 && (
                 <tr>
-                  <th className={sortPolje === "ime" ? "sorted-col" : ""} onClick={() => promeniSort("ime")}>
-                    Ime / Naziv {sortPolje === "ime" ? (sortSmer === "asc" ? "▲" : "▼") : ""}
-                  </th>
-                  <th className={sortPolje === "predmet" ? "sorted-col" : ""} onClick={() => promeniSort("predmet")}>
-                    Predmeti / Lekcije {sortPolje === "predmet" ? (sortSmer === "asc" ? "▲" : "▼") : ""}
-                  </th>
-                  <th
-                    className={sortPolje === "naplata" || sortPolje === "najbliza_cena" ? "sorted-col" : ""}
-                    onClick={() => promeniSort("naplata")}
-                  >
-                    Prosečna naplata / Status{" "}
-                    {sortPolje === "najbliza_cena"
-                      ? "★ Najbliže"
-                      : sortPolje === "naplata"
-                      ? sortSmer === "asc" ? "▲" : "▼"
-                      : ""}
-                  </th>
-                  <th className={sortPolje === "skola" ? "sorted-col" : ""} onClick={() => promeniSort("skola")}>
-                    Škola / Fakultet {sortPolje === "skola" ? (sortSmer === "asc" ? "▲" : "▼") : ""}
-                  </th>
-                  <th>Povezivanje</th>
+                  <td colSpan="5" className="empty-explorer-msg">
+                    Nema rezultata za izabrane filtere. Klikni "Resetuj" da prikažeš sve.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {!ucitavaSe && filtrirano.length === 0 && (
-                  <tr>
-                    <td colSpan="5" className="empty-explorer-msg">
-                      Nema rezultata za izabrane filtere. Klikni "Resetuj" da prikažeš sve.
-                    </td>
-                  </tr>
-                )}
+              )}
 
-                {filtrirano.map((item) => {
-                  const st = stanjeZa(item);
-                  // ✕ (skloni iz liste) samo dok veza ne postoji
-                  const mozeDaSkloni = !st || st.vrsta === "dugme" || st.klasa === "muted";
-                  const razlikaCene =
-                    item.tip === "mentor" && aktivnaCiljanaCena !== null && typeof item.naplata === "number"
-                      ? Math.abs(item.naplata - aktivnaCiljanaCena)
-                      : null;
+              {filtrirano.map((item) => {
+                const st = stanjeZa(item);
+                const mozeDaSkloni = !st || st.vrsta === "dugme" || st.klasa === "muted";
+                const razlikaCene =
+                  item.tip === "mentor" && aktivnaCiljanaCena !== null && typeof item.naplata === "number"
+                    ? Math.abs(item.naplata - aktivnaCiljanaCena)
+                    : null;
 
-                  return (
-                    <tr key={item.id}>
-                      {/* Kolona 1: Ikona + Ime */}
-                      <td>
-                        <div className="explorer-person-cell">
+                return (
+                  <tr key={item.id}>
+                    <td>
+                      <div className="explorer-person-cell">
+                        <a href={profilUrl(item)} className="profile-link-inline" title="Otvori ceo profil">
                           <div className={`explorer-avatar ${item.tip === "tim" ? "team-icon" : ""}`}>
                             {item.avatar_url ? (
                               <img src={item.avatar_url} alt="" />
@@ -914,103 +1029,283 @@ function SearchApp() {
                               {!item.slobodan ? " • Zauzet" : ""}
                             </span>
                           </div>
-                        </div>
-                      </td>
+                        </a>
+                      </div>
+                    </td>
 
-                      {/* Kolona 2: Predmeti / Privremene lekcije */}
-                      <td>
-                        <div className="subject-tags-wrap">
-                          {(item.predmeti || []).length > 0 ? (
-                            item.predmeti.map((p, idx) => (
+                    <td>
+                      <div className="subject-tags-wrap">
+                        {(item.predmeti || []).map((p, idx) => (
+                          <span key={idx} className="subject-mini-tag">
+                            {p}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+
+                    <td>
+                      {item.tip === "mentor" ? (
+                        <div>
+                          <span className="price-cell">
+                            {typeof item.naplata === "number" ? `${item.naplata} RSD / h` : "Po dogovoru"}
+                          </span>
+                          {razlikaCene !== null && (
+                            <span className="price-diff-hint">
+                              {razlikaCene === 0
+                                ? "Tačno poklapanje"
+                                : `±${razlikaCene} RSD od tražene`}
+                            </span>
+                          )}
+                        </div>
+                      ) : item.tip === "tim" ? (
+                        <span className="subject-mini-tag">{item.vidljivost}</span>
+                      ) : (
+                        <span className="muted-cell">Traži mentora</span>
+                      )}
+                    </td>
+
+                    <td>
+                      <div className="explorer-name-stack">
+                        {item.skola && <span>{item.skola}</span>}
+                        <span className="muted-cell" style={{ fontSize: "12px" }}>{item.detalji}</span>
+                      </div>
+                    </td>
+
+                    <td>
+                      <div className="decision-actions">
+                        {st?.vrsta === "oznaka" && (
+                          <span className={`pending-request-badge ${st.klasa === "muted" ? "badge-muted" : ""}`}>
+                            {st.tekst}
+                          </span>
+                        )}
+
+                        {st?.vrsta === "link" && (
+                          <a className="pending-request-badge badge-link" href={st.href} title="Otvori razgovor u Inboxu">
+                            {st.tekst} →
+                          </a>
+                        )}
+
+                        {st?.vrsta === "dugme" && (
+                          <button
+                            type="button"
+                            className="btn-accept-match"
+                            onClick={() => prihvatiOsobu(item)}
+                            disabled={radiNa === item.id}
+                            title={st.naslov}
+                          >
+                            {radiNa === item.id ? "Šaljem..." : st.tekst}
+                          </button>
+                        )}
+
+                        {mozeDaSkloni && (
+                          <button
+                            type="button"
+                            className="btn-reject-match"
+                            onClick={() => odbijOsobu(item.id)}
+                            title="Skloni iz liste (ne šalje ništa)"
+                            aria-label="Skloni iz liste"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* REŽIM 2: CLEAN SWIPE KARTICA (60% EKRANA, BEZ SRCA, BEZ REWIND-A, KLIK NA PROFIL) */}
+      {user && viewMode === "slide" && (
+        <div className="swipe-arena">
+          {!trenutnaKartica ? (
+            <div className="bubble-card swipe-empty-card">
+              <h2>Pregledao si sve kartice</h2>
+              <p className="subtitle" style={{ maxWidth: "380px", margin: "8px auto 18px" }}>
+                Nema više profila za izabrane filtere. Resetuj filtere ili osveži listu za novi pregled.
+              </p>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+                {swipedIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-filter-apply"
+                    onClick={() => setSwipedIds([])}
+                  >
+                    Prikaži kartice ponovo
+                  </button>
+                )}
+                <button type="button" className="btn-filter-reset" onClick={resetujFiltere}>
+                  Resetuj sve filtere
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="swipe-deck-stage">
+                {sledecaKartica && <div className="swipe-card-underlay" />}
+
+                {(() => {
+                  const st = stanjeZa(trenutnaKartica);
+                  const mozeDesno = st?.vrsta === "dugme";
+                  const razlikaCene =
+                    trenutnaKartica.tip === "mentor" &&
+                    aktivnaCiljanaCena !== null &&
+                    typeof trenutnaKartica.naplata === "number"
+                      ? Math.abs(trenutnaKartica.naplata - aktivnaCiljanaCena)
+                      : null;
+
+                  return (
+                    <div
+                      key={trenutnaKartica.id}
+                      className="bubble-card swipe-card-active"
+                      style={activeSwipeStyle}
+                      onPointerDown={onPointerDownCard}
+                      onPointerMove={onPointerMoveCard}
+                      onPointerUp={onPointerUpCard}
+                      onPointerCancel={onPointerUpCard}
+                    >
+                      {connectStampOpacity > 0.05 && (
+                        <div className="swipe-stamp connect" style={{ opacity: connectStampOpacity }}>
+                          {trenutnaKartica.tip === "tim" ? "PRIDRUŽI SE" : "POVEŽI SE"}
+                        </div>
+                      )}
+                      {skipStampOpacity > 0.05 && (
+                        <div className="swipe-stamp skip" style={{ opacity: skipStampOpacity }}>
+                          PRESKOČI
+                        </div>
+                      )}
+
+                      {/* Gornji red: Uloga + Cena/Vidljivost */}
+                      <div className="swipe-card-top">
+                        <span className={`swipe-role-badge ${trenutnaKartica.tip}`}>
+                          {trenutnaKartica.tip === "mentor"
+                            ? "Mentor"
+                            : trenutnaKartica.tip === "student"
+                            ? "Student"
+                            : "Tim"}
+                          {!trenutnaKartica.slobodan ? " • Zauzet" : ""}
+                        </span>
+
+                        {trenutnaKartica.tip === "mentor" ? (
+                          <span className="swipe-price-pill">
+                            {typeof trenutnaKartica.naplata === "number"
+                              ? `${trenutnaKartica.naplata} RSD / h`
+                              : "Po dogovoru"}
+                            {razlikaCene !== null ? ` (±${razlikaCene})` : ""}
+                          </span>
+                        ) : trenutnaKartica.tip === "tim" ? (
+                          <span className="swipe-price-pill">{trenutnaKartica.vidljivost}</span>
+                        ) : (
+                          <span className="swipe-price-pill">Traži mentora</span>
+                        )}
+                      </div>
+
+                      {/* Sredina: Klik na profilnu ili ime otvara ceo profil (profile.html) */}
+                      <div className="swipe-hero-center">
+                        <a
+                          href={profilUrl(trenutnaKartica)}
+                          className="swipe-profile-link"
+                          title="Otvori ceo profil"
+                        >
+                          <div className={`swipe-big-avatar ${trenutnaKartica.tip}`}>
+                            {trenutnaKartica.avatar_url ? (
+                              <img src={trenutnaKartica.avatar_url} alt="" />
+                            ) : trenutnaKartica.tip === "tim" ? (
+                              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <circle cx="12" cy="8.5" r="2.5" />
+                                <circle cx="7.5" cy="14" r="2" />
+                                <circle cx="16.5" cy="14" r="2" />
+                              </svg>
+                            ) : (
+                              inicijali(trenutnaKartica.ime)
+                            )}
+                          </div>
+                          <h2>{trenutnaKartica.ime}</h2>
+                          <span className="swipe-open-profile-hint">Otvori ceo profil →</span>
+                        </a>
+                        {trenutnaKartica.skola && (
+                          <span className="swipe-school-line">{trenutnaKartica.skola}</span>
+                        )}
+                      </div>
+
+                      {/* Opis i predmeti */}
+                      <div>
+                        <div className="swipe-bio-box">{trenutnaKartica.detalji}</div>
+
+                        {(trenutnaKartica.predmeti || []).length > 0 && (
+                          <div className="swipe-subjects-center">
+                            {trenutnaKartica.predmeti.map((p, idx) => (
                               <span key={idx} className="subject-mini-tag">
                                 {p}
                               </span>
-                            ))
-                          ) : (
-                            <span className="muted-cell">—</span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Kolona 3: Prosečna naplata + razlika od tražene */}
-                      <td>
-                        {item.tip === "mentor" ? (
-                          <div>
-                            <span className="price-cell">
-                              {typeof item.naplata === "number" ? `${item.naplata} RSD / h` : "Po dogovoru"}
-                            </span>
-                            {razlikaCene !== null && (
-                              <span className="price-diff-hint">
-                                {razlikaCene === 0
-                                  ? "Tačno poklapanje"
-                                  : `±${razlikaCene} RSD od tražene`}
-                              </span>
-                            )}
+                            ))}
                           </div>
-                        ) : item.tip === "tim" ? (
-                          <span className="subject-mini-tag">{item.vidljivost}</span>
-                        ) : (
-                          <span className="muted-cell">Traži mentora</span>
                         )}
-                      </td>
 
-                      {/* Kolona 4: Škola / Fakultet */}
-                      <td>
-                        <div className="explorer-name-stack">
-                          <span>{item.skola || "—"}</span>
-                          <span className="muted-cell" style={{ fontSize: "12px" }}>{item.detalji}</span>
-                        </div>
-                      </td>
-
-                      {/* Kolona 5: Match / ulazak u tim (stanje iz baze, vidi stanjeZa) */}
-                      <td>
-                        <div className="decision-actions">
-                          {!st && <span className="muted-cell">—</span>}
-
+                        <div className="swipe-status-footer">
+                          {!st && (
+                            <span className="muted-cell" style={{ fontSize: "12.5px" }}>
+                              Ista uloga — prevuci levo da preskočiš
+                            </span>
+                          )}
                           {st?.vrsta === "oznaka" && (
                             <span className={`pending-request-badge ${st.klasa === "muted" ? "badge-muted" : ""}`}>
                               {st.tekst}
                             </span>
                           )}
-
                           {st?.vrsta === "link" && (
-                            <a className="pending-request-badge badge-link" href={st.href} title="Otvori razgovor u Inboxu">
+                            <a className="pending-request-badge badge-link" href={st.href}>
                               {st.tekst} →
                             </a>
                           )}
-
-                          {st?.vrsta === "dugme" && (
-                            <button
-                              type="button"
-                              className="btn-accept-match"
-                              onClick={() => prihvatiOsobu(item)}
-                              disabled={radiNa === item.id}
-                              title={st.naslov}
-                            >
-                              {radiNa === item.id ? "Šaljem..." : st.tekst}
-                            </button>
-                          )}
-
-                          {mozeDaSkloni && (
-                            <button
-                              type="button"
-                              className="btn-reject-match"
-                              onClick={() => odbijOsobu(item.id)}
-                              title="Skloni iz liste (ne šalje ništa)"
-                              aria-label="Skloni iz liste"
-                            >
-                              ✕
-                            </button>
+                          {mozeDesno && (
+                            <span style={{ fontSize: "12.5px", color: "#CBD5E1", fontWeight: 700 }}>
+                              Prevuci desno za slanje zahteva
+                            </span>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
+                })()}
+              </div>
+
+              {/* Clean dugmad ispod kartice (samo Preskoči i Poveži se, bez srca i bez vraćanja) */}
+              {(() => {
+                const st = stanjeZa(trenutnaKartica);
+                const mozeDesno = st?.vrsta === "dugme";
+                return (
+                  <>
+                    <div className="swipe-controls-bar">
+                      <button
+                        type="button"
+                        className="swipe-action-pill skip"
+                        onClick={() => pokreniSwipe("left")}
+                        title="Preskoči (←)"
+                      >
+                        ✕ Preskoči
+                      </button>
+
+                      <button
+                        type="button"
+                        className="swipe-action-pill connect"
+                        onClick={() => pokreniSwipe("right")}
+                        disabled={!mozeDesno || radiNa === trenutnaKartica.id}
+                        title={mozeDesno ? `${st.tekst} (→)` : "Akcija nije dostupna"}
+                      >
+                        {trenutnaKartica.tip === "tim" ? "✓ Pridruži se" : "✓ Poveži se"}
+                      </button>
+                    </div>
+                    <span className="swipe-kbd-hint">Prečice: ← Preskoči • → Poveži se</span>
+                  </>
+                );
+              })()}
+            </>
+          )}
+        </div>
       )}
 
       {/* 1. UREĐENI MINI PROZOR SA SVIM FILTERIMA (TRI TAČKE •••) */}
@@ -1050,7 +1345,7 @@ function SearchApp() {
                   <option value="student">Samo Studenti</option>
                   <option value="tim">Samo Timovi</option>
                 </select>
-                <span className="field-hint-clear">Određuje ko se prikazuje u tabeli.</span>
+                <span className="field-hint-clear">Određuje ko se prikazuje u pretrazi.</span>
               </div>
 
               <div className="filter-field-box">
@@ -1131,7 +1426,7 @@ function SearchApp() {
               <div>
                 <h2>Uklonjeni nalozi ({odbijeneStavke.length})</h2>
                 <p className="modal-desc-clear">
-                  Izaberi pojedinačno koga želiš da vratiš nazad u listu pretrage.
+                  Izaberi pojedinačno koga želiš da vratiš nazad u pretragu.
                 </p>
               </div>
               <button
@@ -1154,8 +1449,8 @@ function SearchApp() {
                     <div className="dismissed-person-meta">
                       <strong>{item.ime}</strong>
                       <span>
-                        {item.tip === "mentor" ? "Mentor" : item.tip === "student" ? "Student" : "Tim"} •{" "}
-                        {item.skola || item.predmeti?.[0] || ""}
+                        {item.tip === "mentor" ? "Mentor" : item.tip === "student" ? "Student" : "Tim"}
+                        {item.skola ? ` • ${item.skola}` : ""}
                       </span>
                     </div>
                   </div>
@@ -1183,23 +1478,6 @@ function SearchApp() {
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* ULOGOVAN KORISNIK — SLIDE (PLACEHOLDER) */}
-      {user && viewMode === "slide" && (
-        <div className="bubble-card slide-placeholder-card">
-          <div className="slide-placeholder-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9.5 3.5L12 6l2.5-2.5" />
-              <rect x="4.5" y="9" width="6" height="11" rx="2" />
-              <rect x="13.5" y="9" width="6" height="11" rx="2" />
-            </svg>
-          </div>
-          <h2>Nismo još ovo uradili nažalost</h2>
-          <p className="subtitle" style={{ maxWidth: "420px", marginTop: "8px" }}>
-            Brzo listanje kartica (Slide režim) je u pripremi. Za sada koristi List prikaz levo za pretragu mentora, studenata i timova.
-          </p>
         </div>
       )}
     </div>
